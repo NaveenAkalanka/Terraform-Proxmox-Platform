@@ -1,0 +1,66 @@
+# Sanitized showcase copy. Not connected to real infrastructure.
+# Pipeline for the terraform-proxmox-lxc module.
+# Runs on a shell runner. No Proxmox access, no secrets:
+# a module repo only checks and publishes code.
+
+default:
+  tags:
+    - example-runner
+
+stages:
+  - check
+  - publish
+
+fmt:
+  stage: check
+  script:
+    - terraform version
+    - terraform fmt -check -recursive -diff
+
+validate:
+  stage: check
+  script:
+    - terraform init -backend=false -input=false
+    - terraform validate
+
+# Module tests (terraform test, mock provider) are not included in this showcase copy.
+# In the real repo this job gates every push and release tag:
+# test:
+#   stage: check
+#   script:
+#     - terraform init -backend=false -input=false
+#     - terraform test
+
+tflint:
+  stage: check
+  script:
+    - tflint --version
+    - tflint --format compact --minimum-failure-severity=warning
+
+gitleaks:
+  stage: check
+  variables:
+    GIT_STRATEGY: clone # fresh clone...
+    GIT_DEPTH: "0" # ...with the full history
+  script:
+    - gitleaks version
+    - gitleaks git . --redact --no-banner --verbose
+
+publish:
+  stage: publish
+  rules:
+    # only for tags like v1.2.3 (not branches, not other tag names)
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+  variables:
+    MODULE_NAME: lxc # registry address: gitlab.com/example-org/lxc/proxmox
+    MODULE_SYSTEM: proxmox
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}" # v1.0.0 -> 1.0.0
+    - echo "Publishing ${MODULE_NAME}/${MODULE_SYSTEM} ${VERSION}"
+    - tar -czf module.tgz *.tf README.md CHANGELOG.md
+    - tar -tzf module.tgz
+    - >
+      curl --fail-with-body --silent --show-error
+      --header "JOB-TOKEN: ${CI_JOB_TOKEN}"
+      --upload-file module.tgz
+      "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/terraform/modules/${MODULE_NAME}/${MODULE_SYSTEM}/${VERSION}/file"

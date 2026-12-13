@@ -1,0 +1,11 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfvars
+.terraform.lock.hcl
+# Added for the public repo
+*.tfplan
+.env
+.env.*
+!.env.example
