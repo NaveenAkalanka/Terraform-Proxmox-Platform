@@ -1,0 +1,64 @@
+# Terraform Proxmox Platform
+
+Enterprise-style Infrastructure as Code for a Proxmox VE homelab, run like production: versioned modules, a gated CI/CD pipeline, remote state and a manual approval before anything changes.
+
+> **Sanitized showcase.** Every IP address, hostname, ID and secret in this repository has been replaced with a fake value, and security-sensitive documentation (credentials, access, backups and recovery) has been removed. The real platform runs privately. Nothing here connects to real infrastructure.
+
+![pve-01 architecture](assets/pve-01-architecture.png)
+
+[Open the full-size architecture diagram](assets/pve-01-architecture.png)
+
+## How this repo is organized
+
+Each branch mirrors a separate private repository. The `main` branch holds only this overview.
+
+| Branch | What it holds | Link |
+|---|---|---|
+| `platform` | The pve-01 infrastructure repo: environments (dev, staging, prod, mgmt), the GitLab CI pipeline, task write-ups, runbooks and templates | [platform](https://github.com/NaveenAkalanka/Terraform-Proxmox-Platform/tree/platform) |
+| `module-vm` | Reusable Terraform module for Proxmox VMs (template clone, clone with cloud-init, direct cloud image) | [module-vm](https://github.com/NaveenAkalanka/Terraform-Proxmox-Platform/tree/module-vm) |
+| `module-lxc` | Reusable Terraform module for Proxmox LXC containers, with optional guest firewall | [module-lxc](https://github.com/NaveenAkalanka/Terraform-Proxmox-Platform/tree/module-lxc) |
+| `live-preview` | A static web app that shows the Terraform code next to the Proxmox infrastructure it builds | [live-preview](https://github.com/NaveenAkalanka/Terraform-Proxmox-Platform/tree/live-preview) |
+
+## Live preview
+
+See the code and the infrastructure side by side, browse the CI pipeline and replay a `terraform apply`: **[LIVE_PREVIEW_URL](LIVE_PREVIEW_URL)**
+
+## What it demonstrates
+
+The platform was built in five phases.
+
+1. **Foundation:** a single Proxmox node managed by Terraform, with environments as folders and one state per stack.
+2. **Automation:** a GitLab CI/CD pipeline on a self-hosted runner, with state stored in the GitLab HTTP backend.
+3. **Terraform depth:** `for_each` over maps, module defaults, imports of existing machines, data lookups and every VM build mode.
+4. **Engineering discipline:** versioned modules in a private registry, exact version pins, `terraform test`, tflint and gitleaks gates.
+5. **Operations and security:** least-privilege API tokens per environment, pool-scoped permissions, Proxmox firewall as code and written runbooks.
+
+## How a change ships
+
+1. **Write** the change on a branch, such as a new container file in `environments/dev/lxc/`.
+2. **Push** it to GitLab.
+3. **Gate:** `terraform fmt`, tflint and gitleaks must pass before anything else runs.
+4. **Plan:** CI runs `terraform plan` for each affected stack and saves the plan as an artifact.
+5. **Manual apply:** a person reads the plan and presses Run. Applies never run on their own.
+6. **Promote via MR:** the same module version moves from dev to staging to prod through merge requests, one environment at a time.
+
+## Tech stack
+
+- Terraform
+- [bpg/proxmox](https://registry.terraform.io/providers/bpg/proxmox/latest) provider
+- GitLab CI/CD with a self-hosted runner
+- GitLab HTTP state backend
+- GitLab Terraform module registry
+- `terraform test` with a mock provider (tests are not included in this copy)
+- tflint
+- gitleaks
+
+## Lessons learned
+
+- **`count` versus `for_each`:** removing one machine from the middle of a `count` list shifts every index after it, and in a lab that destroyed the wrong container. Named things now use `for_each` over a map, so removing an entry touches only that entry.
+- **A plan job that never planned:** a copy-paste mistake left the plan jobs running `terraform validate`. The pipeline stayed green while showing no diff at all, so a green job is not proof it did what its name says.
+- **Dropping a scanner that checked nothing:** a general IaC security scanner reported zero findings on every stack because it has almost no Proxmox rules, while real settings like `insecure = true` went unnoticed. A gate that always passes gives false comfort, so it stayed out of CI.
+
+## Author
+
+Naveen Akalanka · [LinkedIn](LINKEDIN_URL)
