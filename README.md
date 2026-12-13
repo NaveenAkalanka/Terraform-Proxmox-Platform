@@ -21,7 +21,7 @@ Each branch mirrors a separate private repository. The `main` branch holds the p
 
 ## Live preview
 
-See the code and the infrastructure side by side, browse the CI pipeline and replay a `terraform apply`: **[LIVE_PREVIEW_URL](LIVE_PREVIEW_URL)**
+See the code and the infrastructure side by side, browse the CI pipeline and replay a `terraform apply`: **[terraform-proxmox-platform.netlify.app](https://terraform-proxmox-platform.netlify.app/)**
 
 ## What it demonstrates
 
@@ -61,4 +61,4 @@ The platform was built in five phases.
 
 ## Author
 
-Naveen Akalanka · [LinkedIn](LINKEDIN_URL)
+Naveen Akalanka · [LinkedIn](https://www.linkedin.com/in/naveen-akalanka)
