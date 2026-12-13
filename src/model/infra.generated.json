@@ -1,0 +1,2578 @@
+{
+  "node": "pve-node-01",
+  "providerVersion": "0.115.0",
+  "pools": [
+    {
+      "id": "dev",
+      "env": "dev",
+      "comment": "Development environment"
+    },
+    {
+      "id": "mgmt",
+      "env": "mgmt",
+      "comment": "Management and platform (jump host, ansible, runner)"
+    },
+    {
+      "id": "prod",
+      "env": "prod",
+      "comment": "Production environment"
+    },
+    {
+      "id": "stage",
+      "env": "staging",
+      "comment": "Staging environment"
+    }
+  ],
+  "machines": [
+    {
+      "id": "dev/lxc/dev-app-01",
+      "env": "dev",
+      "pool": "dev",
+      "stack": "lxc",
+      "type": "LXC",
+      "name": "Dev-App-01",
+      "vmid": 118,
+      "cores": {
+        "value": 2,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 512,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 8,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.134/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04",
+        "from": "code"
+      },
+      "buildMode": "lxc-template",
+      "image": "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst",
+      "tags": [
+        "dev"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": true,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the LXC module sets started = true"
+      },
+      "guestFirewall": true,
+      "module": {
+        "source": "gitlab.com/example-org/lxc/proxmox",
+        "version": "1.2.1"
+      },
+      "source": {
+        "file": "pve-01/environments/dev/lxc/Dev-App-01.tf",
+        "startLine": 1,
+        "endLine": 23,
+        "address": "module.dev-app-01",
+        "blockLabel": "dev-app-01"
+      }
+    },
+    {
+      "id": "dev/lxc/dev-docker-01",
+      "env": "dev",
+      "pool": "dev",
+      "stack": "lxc",
+      "type": "LXC",
+      "name": "Dev-Docker-01",
+      "vmid": 120,
+      "cores": {
+        "value": 2,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 2048,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 16,
+        "from": "code"
+      },
+      "ip": {
+        "value": "dhcp",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04",
+        "from": "code"
+      },
+      "buildMode": "lxc-template",
+      "image": "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst",
+      "tags": [
+        "dev"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": false,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the LXC module sets started = true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: Docker host (DHCP, nesting)",
+      "module": {
+        "source": "gitlab.com/example-org/lxc/proxmox",
+        "version": "1.2.1"
+      },
+      "source": {
+        "file": "pve-01/environments/dev/lxc/Dev-Docker-01.tf",
+        "startLine": 2,
+        "endLine": 22,
+        "address": "module.dev-docker-01",
+        "blockLabel": "dev-docker-01"
+      }
+    },
+    {
+      "id": "dev/lxc/dev-web-01",
+      "env": "dev",
+      "pool": "dev",
+      "stack": "lxc",
+      "type": "LXC",
+      "name": "Dev-Web-01",
+      "vmid": 119,
+      "cores": {
+        "value": 1,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 512,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 8,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.135/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04",
+        "from": "code"
+      },
+      "buildMode": "lxc-template",
+      "image": "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst",
+      "tags": [
+        "dev"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": true,
+        "from": "module-default",
+        "note": "module default for on_boot"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the LXC module sets started = true"
+      },
+      "guestFirewall": true,
+      "description": "Dummy: web server (static IP, guest firewall)",
+      "module": {
+        "source": "gitlab.com/example-org/lxc/proxmox",
+        "version": "1.2.1"
+      },
+      "source": {
+        "file": "pve-01/environments/dev/lxc/Dev-Web-01.tf",
+        "startLine": 2,
+        "endLine": 22,
+        "address": "module.dev-web-01",
+        "blockLabel": "dev-web-01"
+      }
+    },
+    {
+      "id": "dev/lxc/dev-workers/Dev-Worker-01",
+      "env": "dev",
+      "pool": "dev",
+      "stack": "lxc",
+      "type": "LXC",
+      "name": "Dev-Worker-01",
+      "vmid": 121,
+      "cores": {
+        "value": 1,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 256,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 4,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.136/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04",
+        "from": "module-default",
+        "note": "module default for template_file_id"
+      },
+      "buildMode": "lxc-template",
+      "image": "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst",
+      "tags": [
+        "dev",
+        "worker"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": false,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the LXC module sets started = true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: worker from the dev_workers map",
+      "module": {
+        "source": "gitlab.com/example-org/lxc/proxmox",
+        "version": "1.2.1"
+      },
+      "source": {
+        "file": "pve-01/environments/dev/lxc/dev-workers.tf",
+        "startLine": 10,
+        "endLine": 25,
+        "address": "module.dev-workers[\"Dev-Worker-01\"]",
+        "blockLabel": "dev-workers",
+        "forEachKey": "Dev-Worker-01"
+      }
+    },
+    {
+      "id": "dev/lxc/dev-workers/Dev-Worker-02",
+      "env": "dev",
+      "pool": "dev",
+      "stack": "lxc",
+      "type": "LXC",
+      "name": "Dev-Worker-02",
+      "vmid": 122,
+      "cores": {
+        "value": 1,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 256,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 4,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.137/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04",
+        "from": "module-default",
+        "note": "module default for template_file_id"
+      },
+      "buildMode": "lxc-template",
+      "image": "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst",
+      "tags": [
+        "dev",
+        "worker"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": false,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the LXC module sets started = true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: worker from the dev_workers map",
+      "module": {
+        "source": "gitlab.com/example-org/lxc/proxmox",
+        "version": "1.2.1"
+      },
+      "source": {
+        "file": "pve-01/environments/dev/lxc/dev-workers.tf",
+        "startLine": 10,
+        "endLine": 25,
+        "address": "module.dev-workers[\"Dev-Worker-02\"]",
+        "blockLabel": "dev-workers",
+        "forEachKey": "Dev-Worker-02"
+      }
+    },
+    {
+      "id": "dev/vms/dev-alpine-ci-01",
+      "env": "dev",
+      "pool": "dev",
+      "stack": "vms",
+      "type": "VM",
+      "name": "Dev-Alpine-CI-01",
+      "vmid": 131,
+      "cores": {
+        "value": 1,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 512,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 2,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.138/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Alpine 3.24 (clone)",
+        "from": "fallback",
+        "note": "cloned from the template looked up by name (\"alpine-3.24-cloud-template\"); OS taken from the template name"
+      },
+      "buildMode": "clone+cloud-init",
+      "tags": [
+        "dev"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": false,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the VM module leaves started unset: the provider default is true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: template clone + cloud-init (static IP)",
+      "module": {
+        "source": "gitlab.com/example-org/vm/proxmox",
+        "version": "1.2.0"
+      },
+      "source": {
+        "file": "pve-01/environments/dev/vms/Dev-Alpine-CI-01.tf",
+        "startLine": 2,
+        "endLine": 24,
+        "address": "module.dev-alpine-ci-01",
+        "blockLabel": "dev-alpine-ci-01"
+      }
+    },
+    {
+      "id": "dev/vms/dev-clone-01",
+      "env": "dev",
+      "pool": "dev",
+      "stack": "vms",
+      "type": "VM",
+      "name": "Dev-Clone-01",
+      "vmid": 130,
+      "cores": {
+        "value": 1,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 512,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 2,
+        "from": "code"
+      },
+      "ip": {
+        "value": "set in guest",
+        "from": "fallback",
+        "note": "no cloud-init: the address is configured inside the guest, not in Terraform"
+      },
+      "os": {
+        "value": "Alpine 3.24 (clone)",
+        "from": "fallback",
+        "note": "cloned from the template looked up by name (\"alpine-3.24-cloud-template\"); OS taken from the template name"
+      },
+      "buildMode": "clone",
+      "tags": [
+        "dev"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": false,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the VM module leaves started unset: the provider default is true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: plain clone of the Alpine template",
+      "module": {
+        "source": "gitlab.com/example-org/vm/proxmox",
+        "version": "1.2.0"
+      },
+      "source": {
+        "file": "pve-01/environments/dev/vms/Dev-Clone-01.tf",
+        "startLine": 2,
+        "endLine": 18,
+        "address": "module.dev-clone-01",
+        "blockLabel": "dev-clone-01"
+      }
+    },
+    {
+      "id": "dev/vms/dev-debian-01",
+      "env": "dev",
+      "pool": "dev",
+      "stack": "vms",
+      "type": "VM",
+      "name": "Dev-Debian-01",
+      "vmid": 132,
+      "cores": {
+        "value": 1,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 1024,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 4,
+        "from": "code"
+      },
+      "ip": {
+        "value": "dhcp",
+        "from": "code"
+      },
+      "os": {
+        "value": "Debian 13",
+        "from": "code"
+      },
+      "buildMode": "direct-image",
+      "image": "local:import/debian-13-generic-amd64-20261026-2643.qcow2",
+      "tags": [
+        "dev"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": false,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the VM module leaves started unset: the provider default is true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: direct Debian cloud image + cloud-init (DHCP, upgrade)",
+      "module": {
+        "source": "gitlab.com/example-org/vm/proxmox",
+        "version": "1.2.0"
+      },
+      "source": {
+        "file": "pve-01/environments/dev/vms/Dev-Debian-01.tf",
+        "startLine": 2,
+        "endLine": 24,
+        "address": "module.dev-debian-01",
+        "blockLabel": "dev-debian-01"
+      }
+    },
+    {
+      "id": "dev/vms/dev-ubuntu-agent-01",
+      "env": "dev",
+      "pool": "dev",
+      "stack": "vms",
+      "type": "VM",
+      "name": "Dev-Ubuntu-Agent-01",
+      "vmid": 133,
+      "cores": {
+        "value": 2,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 2048,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 10,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.139/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04 (Noble)",
+        "from": "code"
+      },
+      "buildMode": "direct-image+vendor-data",
+      "image": "local:import/ubuntu-noble-server-cloudimg-amd64-20261017.qcow2",
+      "tags": [
+        "dev"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": false,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the VM module leaves started unset: the provider default is true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: direct Ubuntu image + vendor-data snippet (guest agent)",
+      "module": {
+        "source": "gitlab.com/example-org/vm/proxmox",
+        "version": "1.2.0"
+      },
+      "source": {
+        "file": "pve-01/environments/dev/vms/Dev-Ubuntu-Agent-01.tf",
+        "startLine": 2,
+        "endLine": 28,
+        "address": "module.dev-ubuntu-agent-01",
+        "blockLabel": "dev-ubuntu-agent-01"
+      }
+    },
+    {
+      "id": "dev/vms/import_vm",
+      "env": "dev",
+      "pool": "dev",
+      "stack": "vms",
+      "type": "VM",
+      "name": "Import-VM",
+      "vmid": 20010,
+      "cores": {
+        "value": 2,
+        "from": "code",
+        "note": "2 socket(s) × 1 core(s)"
+      },
+      "memoryMb": {
+        "value": 2048,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 7,
+        "from": "code",
+        "note": "2 disks: 2 GB on local, 5 GB on local-lvm"
+      },
+      "ip": {
+        "value": "dhcp",
+        "from": "code"
+      },
+      "os": {
+        "value": "Linux (l26)",
+        "from": "fallback",
+        "note": "hand-built VM: the code only records the OS type, not the distribution"
+      },
+      "buildMode": "imported",
+      "tags": [
+        "dev"
+      ],
+      "protection": true,
+      "onBoot": {
+        "value": false,
+        "from": "code"
+      },
+      "started": {
+        "value": false,
+        "from": "code"
+      },
+      "guestFirewall": false,
+      "description": "Imported VM\nBuilt by hand for Task 11",
+      "source": {
+        "file": "pve-01/environments/dev/vms/import-vm.tf",
+        "startLine": 5,
+        "endLine": 159,
+        "address": "proxmox_virtual_environment_vm.import_vm",
+        "blockLabel": "proxmox_virtual_environment_vm.import_vm"
+      }
+    },
+    {
+      "id": "staging/lxc/stage-api-01",
+      "env": "staging",
+      "pool": "stage",
+      "stack": "lxc",
+      "type": "LXC",
+      "name": "Stage-Api-01",
+      "vmid": 320,
+      "cores": {
+        "value": 2,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 1024,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 8,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.45/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04",
+        "from": "code"
+      },
+      "buildMode": "lxc-template",
+      "image": "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst",
+      "tags": [
+        "stage"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": true,
+        "from": "module-default",
+        "note": "module default for on_boot"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the LXC module sets started = true"
+      },
+      "guestFirewall": true,
+      "description": "Dummy: API server (guest firewall)",
+      "module": {
+        "source": "gitlab.com/example-org/lxc/proxmox",
+        "version": "1.2.1"
+      },
+      "source": {
+        "file": "pve-01/environments/staging/lxc/Stage-Api-01.tf",
+        "startLine": 2,
+        "endLine": 21,
+        "address": "module.stage-api-01",
+        "blockLabel": "stage-api-01"
+      }
+    },
+    {
+      "id": "staging/lxc/stage-queue-01",
+      "env": "staging",
+      "pool": "stage",
+      "stack": "lxc",
+      "type": "LXC",
+      "name": "Stage-Queue-01",
+      "vmid": 321,
+      "cores": {
+        "value": 1,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 768,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 8,
+        "from": "code"
+      },
+      "ip": {
+        "value": "dhcp",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04",
+        "from": "code"
+      },
+      "buildMode": "lxc-template",
+      "image": "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst",
+      "tags": [
+        "stage"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": false,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the LXC module sets started = true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: message queue (DHCP, no swap)",
+      "module": {
+        "source": "gitlab.com/example-org/lxc/proxmox",
+        "version": "1.2.1"
+      },
+      "source": {
+        "file": "pve-01/environments/staging/lxc/Stage-Queue-01.tf",
+        "startLine": 2,
+        "endLine": 21,
+        "address": "module.stage-queue-01",
+        "blockLabel": "stage-queue-01"
+      }
+    },
+    {
+      "id": "staging/lxc/staging-web-01",
+      "env": "staging",
+      "pool": "stage",
+      "stack": "lxc",
+      "type": "LXC",
+      "name": "staging-web-01",
+      "vmid": 319,
+      "cores": {
+        "value": 2,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 1024,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 8,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.44/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04",
+        "from": "code"
+      },
+      "buildMode": "lxc-template",
+      "image": "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst",
+      "tags": [
+        "stage"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": true,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the LXC module sets started = true"
+      },
+      "guestFirewall": true,
+      "module": {
+        "source": "gitlab.com/example-org/lxc/proxmox",
+        "version": "1.2.1"
+      },
+      "source": {
+        "file": "pve-01/environments/staging/lxc/staging_web_01.tf",
+        "startLine": 1,
+        "endLine": 23,
+        "address": "module.staging-web-01",
+        "blockLabel": "staging-web-01"
+      }
+    },
+    {
+      "id": "staging/vms/stage-alpine-01",
+      "env": "staging",
+      "pool": "stage",
+      "stack": "vms",
+      "type": "VM",
+      "name": "Stage-Alpine-01",
+      "vmid": 330,
+      "cores": {
+        "value": 1,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 512,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 2,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.48/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Alpine 3.24 (clone)",
+        "from": "fallback",
+        "note": "cloned from the template looked up by name (\"alpine-3.24-cloud-template\"); OS taken from the template name"
+      },
+      "buildMode": "clone+cloud-init",
+      "tags": [
+        "stage"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": false,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the VM module leaves started unset: the provider default is true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: template clone + cloud-init",
+      "module": {
+        "source": "gitlab.com/example-org/vm/proxmox",
+        "version": "1.2.0"
+      },
+      "source": {
+        "file": "pve-01/environments/staging/vms/Stage-Alpine-01.tf",
+        "startLine": 2,
+        "endLine": 24,
+        "address": "module.stage-alpine-01",
+        "blockLabel": "stage-alpine-01"
+      }
+    },
+    {
+      "id": "staging/vms/stage-debian-agent-01",
+      "env": "staging",
+      "pool": "stage",
+      "stack": "vms",
+      "type": "VM",
+      "name": "Stage-Debian-Agent-01",
+      "vmid": 332,
+      "cores": {
+        "value": 1,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 1024,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 4,
+        "from": "code"
+      },
+      "ip": {
+        "value": "dhcp",
+        "from": "code"
+      },
+      "os": {
+        "value": "Debian 13",
+        "from": "code"
+      },
+      "buildMode": "direct-image+vendor-data",
+      "image": "local:import/debian-13-generic-amd64-20261026-2643.qcow2",
+      "tags": [
+        "stage"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": false,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the VM module leaves started unset: the provider default is true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: direct Debian image + vendor-data snippet (DHCP)",
+      "module": {
+        "source": "gitlab.com/example-org/vm/proxmox",
+        "version": "1.2.0"
+      },
+      "source": {
+        "file": "pve-01/environments/staging/vms/Stage-Debian-Agent-01.tf",
+        "startLine": 2,
+        "endLine": 27,
+        "address": "module.stage-debian-agent-01",
+        "blockLabel": "stage-debian-agent-01"
+      }
+    },
+    {
+      "id": "staging/vms/stage-rocky-01",
+      "env": "staging",
+      "pool": "stage",
+      "stack": "vms",
+      "type": "VM",
+      "name": "Stage-Rocky-01",
+      "vmid": 331,
+      "cores": {
+        "value": 1,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 1024,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 10,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.49/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Rocky Linux 9.8",
+        "from": "code"
+      },
+      "buildMode": "direct-image",
+      "image": "local:import/Rocky-9-GenericCloud-Base-9.8-20260525.0.x86_64.qcow2",
+      "tags": [
+        "stage"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": false,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the VM module leaves started unset: the provider default is true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: direct Rocky 9 image, CPU type host",
+      "module": {
+        "source": "gitlab.com/example-org/vm/proxmox",
+        "version": "1.2.0"
+      },
+      "source": {
+        "file": "pve-01/environments/staging/vms/Stage-Rocky-01.tf",
+        "startLine": 2,
+        "endLine": 26,
+        "address": "module.stage-rocky-01",
+        "blockLabel": "stage-rocky-01"
+      }
+    },
+    {
+      "id": "prod/lxc/Prod-App-01",
+      "env": "prod",
+      "pool": "prod",
+      "stack": "lxc",
+      "type": "LXC",
+      "name": "Prod-App-01",
+      "vmid": 3009,
+      "cores": {
+        "value": 2,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 4096,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 10,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.39/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04",
+        "from": "code"
+      },
+      "buildMode": "lxc-template",
+      "image": "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst",
+      "tags": [
+        "prod"
+      ],
+      "protection": true,
+      "onBoot": {
+        "value": true,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the LXC module sets started = true"
+      },
+      "guestFirewall": false,
+      "module": {
+        "source": "gitlab.com/example-org/lxc/proxmox",
+        "version": "1.2.1"
+      },
+      "source": {
+        "file": "pve-01/environments/prod/lxc/Prod-App-01.tf",
+        "startLine": 1,
+        "endLine": 22,
+        "address": "module.Prod-App-01",
+        "blockLabel": "Prod-App-01"
+      }
+    },
+    {
+      "id": "prod/lxc/prod-cache-01",
+      "env": "prod",
+      "pool": "prod",
+      "stack": "lxc",
+      "type": "LXC",
+      "name": "Prod-Cache-01",
+      "vmid": 3012,
+      "cores": {
+        "value": 1,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 1024,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 8,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.41/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04",
+        "from": "code"
+      },
+      "buildMode": "lxc-template",
+      "image": "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst",
+      "tags": [
+        "prod"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": true,
+        "from": "module-default",
+        "note": "module default for on_boot"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the LXC module sets started = true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: cache (static IP, no swap)",
+      "module": {
+        "source": "gitlab.com/example-org/lxc/proxmox",
+        "version": "1.2.1"
+      },
+      "source": {
+        "file": "pve-01/environments/prod/lxc/Prod-Cache-01.tf",
+        "startLine": 2,
+        "endLine": 20,
+        "address": "module.prod-cache-01",
+        "blockLabel": "prod-cache-01"
+      }
+    },
+    {
+      "id": "prod/lxc/prod-db-01",
+      "env": "prod",
+      "pool": "prod",
+      "stack": "lxc",
+      "type": "LXC",
+      "name": "Prod-Db-01",
+      "vmid": 3011,
+      "cores": {
+        "value": 2,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 2048,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 20,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.40/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04",
+        "from": "code"
+      },
+      "buildMode": "lxc-template",
+      "image": "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst",
+      "tags": [
+        "prod"
+      ],
+      "protection": true,
+      "onBoot": {
+        "value": true,
+        "from": "module-default",
+        "note": "module default for on_boot"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the LXC module sets started = true"
+      },
+      "guestFirewall": true,
+      "description": "Dummy: database (protected, guest firewall)",
+      "module": {
+        "source": "gitlab.com/example-org/lxc/proxmox",
+        "version": "1.2.1"
+      },
+      "source": {
+        "file": "pve-01/environments/prod/lxc/Prod-Db-01.tf",
+        "startLine": 2,
+        "endLine": 23,
+        "address": "module.prod-db-01",
+        "blockLabel": "prod-db-01"
+      }
+    },
+    {
+      "id": "prod/vms/prod-clone-01",
+      "env": "prod",
+      "pool": "prod",
+      "stack": "vms",
+      "type": "VM",
+      "name": "Prod-Clone-01",
+      "vmid": 3022,
+      "cores": {
+        "value": 1,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 512,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 2,
+        "from": "code"
+      },
+      "ip": {
+        "value": "set in guest",
+        "from": "fallback",
+        "note": "no cloud-init: the address is configured inside the guest, not in Terraform"
+      },
+      "os": {
+        "value": "Alpine 3.24 (clone)",
+        "from": "fallback",
+        "note": "cloned from the template looked up by name (\"alpine-3.24-cloud-template\"); OS taken from the template name"
+      },
+      "buildMode": "clone",
+      "tags": [
+        "prod"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": true,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the VM module leaves started unset: the provider default is true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: plain clone of the Alpine template",
+      "module": {
+        "source": "gitlab.com/example-org/vm/proxmox",
+        "version": "1.2.0"
+      },
+      "source": {
+        "file": "pve-01/environments/prod/vms/Prod-Clone-01.tf",
+        "startLine": 2,
+        "endLine": 18,
+        "address": "module.prod-clone-01",
+        "blockLabel": "prod-clone-01"
+      }
+    },
+    {
+      "id": "prod/vms/prod-rocky-01",
+      "env": "prod",
+      "pool": "prod",
+      "stack": "vms",
+      "type": "VM",
+      "name": "Prod-Rocky-01",
+      "vmid": 3021,
+      "cores": {
+        "value": 2,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 2048,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 10,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.43/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Rocky Linux 9.8",
+        "from": "code"
+      },
+      "buildMode": "direct-image",
+      "image": "local:import/Rocky-9-GenericCloud-Base-9.8-20260525.0.x86_64.qcow2",
+      "tags": [
+        "prod"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": true,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the VM module leaves started unset: the provider default is true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: direct Rocky 9 image",
+      "module": {
+        "source": "gitlab.com/example-org/vm/proxmox",
+        "version": "1.2.0"
+      },
+      "source": {
+        "file": "pve-01/environments/prod/vms/Prod-Rocky-01.tf",
+        "startLine": 2,
+        "endLine": 26,
+        "address": "module.prod-rocky-01",
+        "blockLabel": "prod-rocky-01"
+      }
+    },
+    {
+      "id": "prod/vms/prod-ubuntu-agent-01",
+      "env": "prod",
+      "pool": "prod",
+      "stack": "vms",
+      "type": "VM",
+      "name": "Prod-Ubuntu-Agent-01",
+      "vmid": 3020,
+      "cores": {
+        "value": 2,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 4096,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 20,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.42/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04 (Noble)",
+        "from": "code"
+      },
+      "buildMode": "direct-image+vendor-data",
+      "image": "local:import/ubuntu-noble-server-cloudimg-amd64-20261017.qcow2",
+      "tags": [
+        "prod"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": true,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the VM module leaves started unset: the provider default is true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: app server, direct Ubuntu image + guest agent",
+      "module": {
+        "source": "gitlab.com/example-org/vm/proxmox",
+        "version": "1.2.0"
+      },
+      "source": {
+        "file": "pve-01/environments/prod/vms/Prod-Ubuntu-Agent-01.tf",
+        "startLine": 2,
+        "endLine": 28,
+        "address": "module.prod-ubuntu-agent-01",
+        "blockLabel": "prod-ubuntu-agent-01"
+      }
+    },
+    {
+      "id": "mgmt/lxc/mgmt-ansible-01",
+      "env": "mgmt",
+      "pool": "mgmt",
+      "stack": "lxc",
+      "type": "LXC",
+      "name": "Mgmt-Ansible-01",
+      "vmid": 3008,
+      "cores": {
+        "value": 2,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 4096,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 8,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.28/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04",
+        "from": "code"
+      },
+      "buildMode": "lxc-template",
+      "image": "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst",
+      "tags": [
+        "mgmt"
+      ],
+      "protection": true,
+      "onBoot": {
+        "value": true,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the LXC module sets started = true"
+      },
+      "guestFirewall": false,
+      "module": {
+        "source": "gitlab.com/example-org/lxc/proxmox",
+        "version": "1.2.1"
+      },
+      "source": {
+        "file": "pve-01/environments/mgmt/lxc/Mgmt-Ansible-01.tf",
+        "startLine": 1,
+        "endLine": 22,
+        "address": "module.mgmt-ansible-01",
+        "blockLabel": "mgmt-ansible-01"
+      }
+    },
+    {
+      "id": "mgmt/lxc/mgmt-backup-agent-01",
+      "env": "mgmt",
+      "pool": "mgmt",
+      "stack": "lxc",
+      "type": "LXC",
+      "name": "Mgmt-Backup-Agent-01",
+      "vmid": 3014,
+      "cores": {
+        "value": 1,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 512,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 8,
+        "from": "code"
+      },
+      "ip": {
+        "value": "dhcp",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04",
+        "from": "code"
+      },
+      "buildMode": "lxc-template",
+      "image": "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst",
+      "tags": [
+        "mgmt"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": true,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the LXC module sets started = true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: utility container (DHCP)",
+      "module": {
+        "source": "gitlab.com/example-org/lxc/proxmox",
+        "version": "1.2.1"
+      },
+      "source": {
+        "file": "pve-01/environments/mgmt/lxc/Mgmt-Backup-Agent-01.tf",
+        "startLine": 2,
+        "endLine": 21,
+        "address": "module.mgmt-backup-agent-01",
+        "blockLabel": "mgmt-backup-agent-01"
+      }
+    },
+    {
+      "id": "mgmt/lxc/mgmt-jump-01",
+      "env": "mgmt",
+      "pool": "mgmt",
+      "stack": "lxc",
+      "type": "LXC",
+      "name": "Mgmt-Jump-01",
+      "vmid": 3010,
+      "cores": {
+        "value": 2,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 1024,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 2,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.29/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04",
+        "from": "code"
+      },
+      "buildMode": "lxc-template",
+      "image": "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst",
+      "tags": [
+        "mgmt"
+      ],
+      "protection": true,
+      "onBoot": {
+        "value": true,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the LXC module sets started = true"
+      },
+      "guestFirewall": false,
+      "module": {
+        "source": "gitlab.com/example-org/lxc/proxmox",
+        "version": "1.2.1"
+      },
+      "source": {
+        "file": "pve-01/environments/mgmt/lxc/Mgmt-Jump-01.tf",
+        "startLine": 1,
+        "endLine": 22,
+        "address": "module.mgmt-jump-01",
+        "blockLabel": "mgmt-jump-01"
+      }
+    },
+    {
+      "id": "mgmt/lxc/mgmt-monitor-01",
+      "env": "mgmt",
+      "pool": "mgmt",
+      "stack": "lxc",
+      "type": "LXC",
+      "name": "Mgmt-Monitor-01",
+      "vmid": 3013,
+      "cores": {
+        "value": 1,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 1024,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 10,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.30/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04",
+        "from": "code"
+      },
+      "buildMode": "lxc-template",
+      "image": "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst",
+      "tags": [
+        "mgmt"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": true,
+        "from": "module-default",
+        "note": "module default for on_boot"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the LXC module sets started = true"
+      },
+      "guestFirewall": true,
+      "description": "Dummy: monitoring host (nesting, guest firewall)",
+      "module": {
+        "source": "gitlab.com/example-org/lxc/proxmox",
+        "version": "1.2.1"
+      },
+      "source": {
+        "file": "pve-01/environments/mgmt/lxc/Mgmt-Monitor-01.tf",
+        "startLine": 2,
+        "endLine": 22,
+        "address": "module.mgmt-monitor-01",
+        "blockLabel": "mgmt-monitor-01"
+      }
+    },
+    {
+      "id": "mgmt/vms/mgmt-build-01",
+      "env": "mgmt",
+      "pool": "mgmt",
+      "stack": "vms",
+      "type": "VM",
+      "name": "Mgmt-Build-01",
+      "vmid": 3031,
+      "cores": {
+        "value": 2,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 4096,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 20,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.33/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Ubuntu 24.04 (Noble)",
+        "from": "code"
+      },
+      "buildMode": "direct-image+vendor-data",
+      "image": "local:import/ubuntu-noble-server-cloudimg-amd64-20261017.qcow2",
+      "tags": [
+        "mgmt"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": false,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the VM module leaves started unset: the provider default is true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: build VM, direct Ubuntu image + vendor-data snippet",
+      "module": {
+        "source": "gitlab.com/example-org/vm/proxmox",
+        "version": "1.2.0"
+      },
+      "source": {
+        "file": "pve-01/environments/mgmt/vms/Mgmt-Build-01.tf",
+        "startLine": 4,
+        "endLine": 31,
+        "address": "module.mgmt-build-01",
+        "blockLabel": "mgmt-build-01"
+      }
+    },
+    {
+      "id": "mgmt/vms/mgmt-tools-01",
+      "env": "mgmt",
+      "pool": "mgmt",
+      "stack": "vms",
+      "type": "VM",
+      "name": "Mgmt-Tools-01",
+      "vmid": 3030,
+      "cores": {
+        "value": 2,
+        "from": "code"
+      },
+      "memoryMb": {
+        "value": 2048,
+        "from": "code"
+      },
+      "diskGb": {
+        "value": 8,
+        "from": "code"
+      },
+      "ip": {
+        "value": "10.20.30.32/24",
+        "from": "code"
+      },
+      "os": {
+        "value": "Debian 13",
+        "from": "code"
+      },
+      "buildMode": "direct-image+user-data",
+      "image": "local:import/debian-13-generic-amd64-20261026-2643.qcow2",
+      "tags": [
+        "mgmt"
+      ],
+      "protection": false,
+      "onBoot": {
+        "value": true,
+        "from": "code"
+      },
+      "started": {
+        "value": true,
+        "from": "module-default",
+        "note": "the VM module leaves started unset: the provider default is true"
+      },
+      "guestFirewall": false,
+      "description": "Dummy: tools VM, direct Debian image + custom user-data snippet",
+      "module": {
+        "source": "gitlab.com/example-org/vm/proxmox",
+        "version": "1.2.0"
+      },
+      "source": {
+        "file": "pve-01/environments/mgmt/vms/Mgmt-Tools-01.tf",
+        "startLine": 5,
+        "endLine": 30,
+        "address": "module.mgmt-tools-01",
+        "blockLabel": "mgmt-tools-01"
+      }
+    }
+  ],
+  "stacks": [
+    {
+      "id": "dev/lxc",
+      "env": "dev",
+      "path": "environments/dev/lxc",
+      "stateName": "dev-lxc",
+      "resources": [
+        {
+          "address": "module.dev-app-01.proxmox_virtual_environment_container.this",
+          "type": "proxmox_virtual_environment_container",
+          "attrs": [],
+          "machineId": "dev/lxc/dev-app-01"
+        },
+        {
+          "address": "module.dev-app-01.proxmox_virtual_environment_firewall_rules.this[0]",
+          "type": "proxmox_virtual_environment_firewall_rules",
+          "attrs": []
+        },
+        {
+          "address": "module.dev-app-01.proxmox_virtual_environment_firewall_options.this[0]",
+          "type": "proxmox_virtual_environment_firewall_options",
+          "attrs": []
+        },
+        {
+          "address": "module.dev-docker-01.proxmox_virtual_environment_container.this",
+          "type": "proxmox_virtual_environment_container",
+          "attrs": [],
+          "machineId": "dev/lxc/dev-docker-01"
+        },
+        {
+          "address": "module.dev-web-01.proxmox_virtual_environment_container.this",
+          "type": "proxmox_virtual_environment_container",
+          "attrs": [],
+          "machineId": "dev/lxc/dev-web-01"
+        },
+        {
+          "address": "module.dev-web-01.proxmox_virtual_environment_firewall_rules.this[0]",
+          "type": "proxmox_virtual_environment_firewall_rules",
+          "attrs": []
+        },
+        {
+          "address": "module.dev-web-01.proxmox_virtual_environment_firewall_options.this[0]",
+          "type": "proxmox_virtual_environment_firewall_options",
+          "attrs": []
+        },
+        {
+          "address": "module.dev-workers[\"Dev-Worker-01\"].proxmox_virtual_environment_container.this",
+          "type": "proxmox_virtual_environment_container",
+          "attrs": [],
+          "machineId": "dev/lxc/dev-workers/Dev-Worker-01"
+        },
+        {
+          "address": "module.dev-workers[\"Dev-Worker-02\"].proxmox_virtual_environment_container.this",
+          "type": "proxmox_virtual_environment_container",
+          "attrs": [],
+          "machineId": "dev/lxc/dev-workers/Dev-Worker-02"
+        }
+      ],
+      "dataSources": [],
+      "modules": [
+        {
+          "name": "dev-app-01",
+          "source": "gitlab.com/example-org/lxc/proxmox",
+          "version": "1.2.1"
+        },
+        {
+          "name": "dev-docker-01",
+          "source": "gitlab.com/example-org/lxc/proxmox",
+          "version": "1.2.1"
+        },
+        {
+          "name": "dev-web-01",
+          "source": "gitlab.com/example-org/lxc/proxmox",
+          "version": "1.2.1"
+        },
+        {
+          "name": "dev-workers",
+          "source": "gitlab.com/example-org/lxc/proxmox",
+          "version": "1.2.1"
+        }
+      ],
+      "outputs": [
+        "containers"
+      ]
+    },
+    {
+      "id": "dev/vms",
+      "env": "dev",
+      "path": "environments/dev/vms",
+      "stateName": "dev-vms",
+      "resources": [
+        {
+          "address": "module.dev-alpine-ci-01.proxmox_virtual_environment_vm.this",
+          "type": "proxmox_virtual_environment_vm",
+          "attrs": [],
+          "machineId": "dev/vms/dev-alpine-ci-01"
+        },
+        {
+          "address": "module.dev-clone-01.proxmox_virtual_environment_vm.this",
+          "type": "proxmox_virtual_environment_vm",
+          "attrs": [],
+          "machineId": "dev/vms/dev-clone-01"
+        },
+        {
+          "address": "module.dev-debian-01.proxmox_virtual_environment_vm.this",
+          "type": "proxmox_virtual_environment_vm",
+          "attrs": [],
+          "machineId": "dev/vms/dev-debian-01"
+        },
+        {
+          "address": "module.dev-ubuntu-agent-01.proxmox_virtual_environment_vm.this",
+          "type": "proxmox_virtual_environment_vm",
+          "attrs": [],
+          "machineId": "dev/vms/dev-ubuntu-agent-01"
+        },
+        {
+          "address": "proxmox_pool_membership.import_vm",
+          "type": "proxmox_pool_membership",
+          "attrs": []
+        },
+        {
+          "address": "proxmox_virtual_environment_vm.import_vm",
+          "type": "proxmox_virtual_environment_vm",
+          "attrs": [
+            [
+              "acpi",
+              "true"
+            ],
+            [
+              "bios",
+              "\"seabios\""
+            ],
+            [
+              "delete_unreferenced_disks_on_destroy",
+              "true"
+            ],
+            [
+              "keyboard_layout",
+              "\"en-us\""
+            ],
+            [
+              "migrate",
+              "false"
+            ],
+            [
+              "name",
+              "\"Import-VM\""
+            ]
+          ],
+          "machineId": "dev/vms/import_vm",
+          "imported": true
+        }
+      ],
+      "dataSources": [
+        "data.proxmox_virtual_environment_vms.alpine_template"
+      ],
+      "modules": [
+        {
+          "name": "dev-alpine-ci-01",
+          "source": "gitlab.com/example-org/vm/proxmox",
+          "version": "1.2.0"
+        },
+        {
+          "name": "dev-clone-01",
+          "source": "gitlab.com/example-org/vm/proxmox",
+          "version": "1.2.0"
+        },
+        {
+          "name": "dev-debian-01",
+          "source": "gitlab.com/example-org/vm/proxmox",
+          "version": "1.2.0"
+        },
+        {
+          "name": "dev-ubuntu-agent-01",
+          "source": "gitlab.com/example-org/vm/proxmox",
+          "version": "1.2.0"
+        }
+      ],
+      "outputs": [
+        "alpine_template_id"
+      ]
+    },
+    {
+      "id": "staging/lxc",
+      "env": "staging",
+      "path": "environments/staging/lxc",
+      "stateName": "staging-lxc",
+      "resources": [
+        {
+          "address": "module.stage-api-01.proxmox_virtual_environment_container.this",
+          "type": "proxmox_virtual_environment_container",
+          "attrs": [],
+          "machineId": "staging/lxc/stage-api-01"
+        },
+        {
+          "address": "module.stage-api-01.proxmox_virtual_environment_firewall_rules.this[0]",
+          "type": "proxmox_virtual_environment_firewall_rules",
+          "attrs": []
+        },
+        {
+          "address": "module.stage-api-01.proxmox_virtual_environment_firewall_options.this[0]",
+          "type": "proxmox_virtual_environment_firewall_options",
+          "attrs": []
+        },
+        {
+          "address": "module.stage-queue-01.proxmox_virtual_environment_container.this",
+          "type": "proxmox_virtual_environment_container",
+          "attrs": [],
+          "machineId": "staging/lxc/stage-queue-01"
+        },
+        {
+          "address": "module.staging-web-01.proxmox_virtual_environment_container.this",
+          "type": "proxmox_virtual_environment_container",
+          "attrs": [],
+          "machineId": "staging/lxc/staging-web-01"
+        },
+        {
+          "address": "module.staging-web-01.proxmox_virtual_environment_firewall_rules.this[0]",
+          "type": "proxmox_virtual_environment_firewall_rules",
+          "attrs": []
+        },
+        {
+          "address": "module.staging-web-01.proxmox_virtual_environment_firewall_options.this[0]",
+          "type": "proxmox_virtual_environment_firewall_options",
+          "attrs": []
+        }
+      ],
+      "dataSources": [],
+      "modules": [
+        {
+          "name": "stage-api-01",
+          "source": "gitlab.com/example-org/lxc/proxmox",
+          "version": "1.2.1"
+        },
+        {
+          "name": "stage-queue-01",
+          "source": "gitlab.com/example-org/lxc/proxmox",
+          "version": "1.2.1"
+        },
+        {
+          "name": "staging-web-01",
+          "source": "gitlab.com/example-org/lxc/proxmox",
+          "version": "1.2.1"
+        }
+      ],
+      "outputs": [
+        "containers"
+      ]
+    },
+    {
+      "id": "staging/vms",
+      "env": "staging",
+      "path": "environments/staging/vms",
+      "stateName": "staging-vms",
+      "resources": [
+        {
+          "address": "module.stage-alpine-01.proxmox_virtual_environment_vm.this",
+          "type": "proxmox_virtual_environment_vm",
+          "attrs": [],
+          "machineId": "staging/vms/stage-alpine-01"
+        },
+        {
+          "address": "module.stage-debian-agent-01.proxmox_virtual_environment_vm.this",
+          "type": "proxmox_virtual_environment_vm",
+          "attrs": [],
+          "machineId": "staging/vms/stage-debian-agent-01"
+        },
+        {
+          "address": "module.stage-rocky-01.proxmox_virtual_environment_vm.this",
+          "type": "proxmox_virtual_environment_vm",
+          "attrs": [],
+          "machineId": "staging/vms/stage-rocky-01"
+        }
+      ],
+      "dataSources": [
+        "data.proxmox_virtual_environment_vms.alpine_template"
+      ],
+      "modules": [
+        {
+          "name": "stage-alpine-01",
+          "source": "gitlab.com/example-org/vm/proxmox",
+          "version": "1.2.0"
+        },
+        {
+          "name": "stage-debian-agent-01",
+          "source": "gitlab.com/example-org/vm/proxmox",
+          "version": "1.2.0"
+        },
+        {
+          "name": "stage-rocky-01",
+          "source": "gitlab.com/example-org/vm/proxmox",
+          "version": "1.2.0"
+        }
+      ],
+      "outputs": [
+        "alpine_template_id"
+      ]
+    },
+    {
+      "id": "prod/lxc",
+      "env": "prod",
+      "path": "environments/prod/lxc",
+      "stateName": "prod-lxc",
+      "resources": [
+        {
+          "address": "module.Prod-App-01.proxmox_virtual_environment_container.this",
+          "type": "proxmox_virtual_environment_container",
+          "attrs": [],
+          "machineId": "prod/lxc/Prod-App-01"
+        },
+        {
+          "address": "module.prod-cache-01.proxmox_virtual_environment_container.this",
+          "type": "proxmox_virtual_environment_container",
+          "attrs": [],
+          "machineId": "prod/lxc/prod-cache-01"
+        },
+        {
+          "address": "module.prod-db-01.proxmox_virtual_environment_container.this",
+          "type": "proxmox_virtual_environment_container",
+          "attrs": [],
+          "machineId": "prod/lxc/prod-db-01"
+        },
+        {
+          "address": "module.prod-db-01.proxmox_virtual_environment_firewall_rules.this[0]",
+          "type": "proxmox_virtual_environment_firewall_rules",
+          "attrs": []
+        },
+        {
+          "address": "module.prod-db-01.proxmox_virtual_environment_firewall_options.this[0]",
+          "type": "proxmox_virtual_environment_firewall_options",
+          "attrs": []
+        }
+      ],
+      "dataSources": [],
+      "modules": [
+        {
+          "name": "Prod-App-01",
+          "source": "gitlab.com/example-org/lxc/proxmox",
+          "version": "1.2.1"
+        },
+        {
+          "name": "prod-cache-01",
+          "source": "gitlab.com/example-org/lxc/proxmox",
+          "version": "1.2.1"
+        },
+        {
+          "name": "prod-db-01",
+          "source": "gitlab.com/example-org/lxc/proxmox",
+          "version": "1.2.1"
+        }
+      ],
+      "outputs": [
+        "containers"
+      ]
+    },
+    {
+      "id": "prod/vms",
+      "env": "prod",
+      "path": "environments/prod/vms",
+      "stateName": "prod-vms",
+      "resources": [
+        {
+          "address": "module.prod-clone-01.proxmox_virtual_environment_vm.this",
+          "type": "proxmox_virtual_environment_vm",
+          "attrs": [],
+          "machineId": "prod/vms/prod-clone-01"
+        },
+        {
+          "address": "module.prod-rocky-01.proxmox_virtual_environment_vm.this",
+          "type": "proxmox_virtual_environment_vm",
+          "attrs": [],
+          "machineId": "prod/vms/prod-rocky-01"
+        },
+        {
+          "address": "module.prod-ubuntu-agent-01.proxmox_virtual_environment_vm.this",
+          "type": "proxmox_virtual_environment_vm",
+          "attrs": [],
+          "machineId": "prod/vms/prod-ubuntu-agent-01"
+        }
+      ],
+      "dataSources": [
+        "data.proxmox_virtual_environment_vms.alpine_template"
+      ],
+      "modules": [
+        {
+          "name": "prod-clone-01",
+          "source": "gitlab.com/example-org/vm/proxmox",
+          "version": "1.2.0"
+        },
+        {
+          "name": "prod-rocky-01",
+          "source": "gitlab.com/example-org/vm/proxmox",
+          "version": "1.2.0"
+        },
+        {
+          "name": "prod-ubuntu-agent-01",
+          "source": "gitlab.com/example-org/vm/proxmox",
+          "version": "1.2.0"
+        }
+      ],
+      "outputs": [
+        "alpine_template_id"
+      ]
+    },
+    {
+      "id": "mgmt/firewall",
+      "env": "mgmt",
+      "path": "environments/mgmt/firewall",
+      "stateName": "mgmt-firewall",
+      "resources": [
+        {
+          "address": "proxmox_virtual_environment_cluster_firewall.datacenter",
+          "type": "proxmox_virtual_environment_cluster_firewall",
+          "attrs": [
+            [
+              "ebtables",
+              "true"
+            ],
+            [
+              "enabled",
+              "true"
+            ],
+            [
+              "input_policy",
+              "\"ACCEPT\""
+            ],
+            [
+              "output_policy",
+              "\"ACCEPT\""
+            ]
+          ]
+        },
+        {
+          "address": "proxmox_virtual_environment_firewall_ipset.admins",
+          "type": "proxmox_virtual_environment_firewall_ipset",
+          "attrs": [
+            [
+              "comment",
+              "\"Managed by Terraform: machines allowed to SSH into guests\""
+            ],
+            [
+              "name",
+              "\"admins\""
+            ]
+          ]
+        },
+        {
+          "address": "proxmox_virtual_environment_cluster_firewall_security_group.base",
+          "type": "proxmox_virtual_environment_cluster_firewall_security_group",
+          "attrs": [
+            [
+              "comment",
+              "\"Managed by Terraform: SSH from admins, ping from LAN\""
+            ],
+            [
+              "name",
+              "\"base\""
+            ]
+          ]
+        }
+      ],
+      "dataSources": [],
+      "modules": [],
+      "outputs": []
+    },
+    {
+      "id": "mgmt/lxc",
+      "env": "mgmt",
+      "path": "environments/mgmt/lxc",
+      "stateName": "mgmt-lxc",
+      "resources": [
+        {
+          "address": "module.mgmt-ansible-01.proxmox_virtual_environment_container.this",
+          "type": "proxmox_virtual_environment_container",
+          "attrs": [],
+          "machineId": "mgmt/lxc/mgmt-ansible-01"
+        },
+        {
+          "address": "module.mgmt-backup-agent-01.proxmox_virtual_environment_container.this",
+          "type": "proxmox_virtual_environment_container",
+          "attrs": [],
+          "machineId": "mgmt/lxc/mgmt-backup-agent-01"
+        },
+        {
+          "address": "module.mgmt-jump-01.proxmox_virtual_environment_container.this",
+          "type": "proxmox_virtual_environment_container",
+          "attrs": [],
+          "machineId": "mgmt/lxc/mgmt-jump-01"
+        },
+        {
+          "address": "module.mgmt-monitor-01.proxmox_virtual_environment_container.this",
+          "type": "proxmox_virtual_environment_container",
+          "attrs": [],
+          "machineId": "mgmt/lxc/mgmt-monitor-01"
+        },
+        {
+          "address": "module.mgmt-monitor-01.proxmox_virtual_environment_firewall_rules.this[0]",
+          "type": "proxmox_virtual_environment_firewall_rules",
+          "attrs": []
+        },
+        {
+          "address": "module.mgmt-monitor-01.proxmox_virtual_environment_firewall_options.this[0]",
+          "type": "proxmox_virtual_environment_firewall_options",
+          "attrs": []
+        }
+      ],
+      "dataSources": [],
+      "modules": [
+        {
+          "name": "mgmt-ansible-01",
+          "source": "gitlab.com/example-org/lxc/proxmox",
+          "version": "1.2.1"
+        },
+        {
+          "name": "mgmt-backup-agent-01",
+          "source": "gitlab.com/example-org/lxc/proxmox",
+          "version": "1.2.1"
+        },
+        {
+          "name": "mgmt-jump-01",
+          "source": "gitlab.com/example-org/lxc/proxmox",
+          "version": "1.2.1"
+        },
+        {
+          "name": "mgmt-monitor-01",
+          "source": "gitlab.com/example-org/lxc/proxmox",
+          "version": "1.2.1"
+        }
+      ],
+      "outputs": [
+        "containers"
+      ]
+    },
+    {
+      "id": "mgmt/vms",
+      "env": "mgmt",
+      "path": "environments/mgmt/vms",
+      "stateName": "mgmt-vms",
+      "resources": [
+        {
+          "address": "module.mgmt-build-01.proxmox_virtual_environment_vm.this",
+          "type": "proxmox_virtual_environment_vm",
+          "attrs": [],
+          "machineId": "mgmt/vms/mgmt-build-01"
+        },
+        {
+          "address": "module.mgmt-tools-01.proxmox_virtual_environment_vm.this",
+          "type": "proxmox_virtual_environment_vm",
+          "attrs": [],
+          "machineId": "mgmt/vms/mgmt-tools-01"
+        },
+        {
+          "address": "proxmox_backup_job.pool[\"dev\"]",
+          "type": "proxmox_backup_job",
+          "attrs": [
+            [
+              "compress",
+              "\"zstd\""
+            ],
+            [
+              "enabled",
+              "true"
+            ],
+            [
+              "mode",
+              "\"snapshot\""
+            ],
+            [
+              "repeat_missed",
+              "true"
+            ],
+            [
+              "storage",
+              "\"backup-nas\""
+            ]
+          ]
+        },
+        {
+          "address": "proxmox_backup_job.pool[\"mgmt\"]",
+          "type": "proxmox_backup_job",
+          "attrs": [
+            [
+              "compress",
+              "\"zstd\""
+            ],
+            [
+              "enabled",
+              "true"
+            ],
+            [
+              "mode",
+              "\"snapshot\""
+            ],
+            [
+              "repeat_missed",
+              "true"
+            ],
+            [
+              "storage",
+              "\"backup-nas\""
+            ]
+          ]
+        },
+        {
+          "address": "proxmox_backup_job.pool[\"prod\"]",
+          "type": "proxmox_backup_job",
+          "attrs": [
+            [
+              "compress",
+              "\"zstd\""
+            ],
+            [
+              "enabled",
+              "true"
+            ],
+            [
+              "mode",
+              "\"snapshot\""
+            ],
+            [
+              "repeat_missed",
+              "true"
+            ],
+            [
+              "storage",
+              "\"backup-nas\""
+            ]
+          ]
+        },
+        {
+          "address": "proxmox_backup_job.pool[\"stage\"]",
+          "type": "proxmox_backup_job",
+          "attrs": [
+            [
+              "compress",
+              "\"zstd\""
+            ],
+            [
+              "enabled",
+              "true"
+            ],
+            [
+              "mode",
+              "\"snapshot\""
+            ],
+            [
+              "repeat_missed",
+              "true"
+            ],
+            [
+              "storage",
+              "\"backup-nas\""
+            ]
+          ]
+        },
+        {
+          "address": "proxmox_download_file.alpine_3_24_2",
+          "type": "proxmox_download_file",
+          "attrs": [
+            [
+              "content_type",
+              "\"import\""
+            ],
+            [
+              "datastore_id",
+              "\"local\""
+            ],
+            [
+              "file_name",
+              "\"alpine-3.24.2-x86_64-cloudinit-r0.qcow2\""
+            ],
+            [
+              "node_name",
+              "\"pve-node-01\""
+            ],
+            [
+              "overwrite",
+              "false"
+            ],
+            [
+              "upload_timeout",
+              "3600"
+            ]
+          ]
+        },
+        {
+          "address": "proxmox_download_file.debian_13_20261026",
+          "type": "proxmox_download_file",
+          "attrs": [
+            [
+              "content_type",
+              "\"import\""
+            ],
+            [
+              "datastore_id",
+              "\"local\""
+            ],
+            [
+              "node_name",
+              "\"pve-node-01\""
+            ],
+            [
+              "overwrite",
+              "false"
+            ],
+            [
+              "upload_timeout",
+              "3600"
+            ]
+          ]
+        },
+        {
+          "address": "proxmox_download_file.rocky_10_2",
+          "type": "proxmox_download_file",
+          "attrs": [
+            [
+              "content_type",
+              "\"import\""
+            ],
+            [
+              "datastore_id",
+              "\"local\""
+            ],
+            [
+              "node_name",
+              "\"pve-node-01\""
+            ],
+            [
+              "overwrite",
+              "false"
+            ],
+            [
+              "upload_timeout",
+              "3600"
+            ]
+          ]
+        },
+        {
+          "address": "proxmox_download_file.rocky_9_8",
+          "type": "proxmox_download_file",
+          "attrs": [
+            [
+              "content_type",
+              "\"import\""
+            ],
+            [
+              "datastore_id",
+              "\"local\""
+            ],
+            [
+              "node_name",
+              "\"pve-node-01\""
+            ],
+            [
+              "overwrite",
+              "false"
+            ],
+            [
+              "upload_timeout",
+              "3600"
+            ]
+          ]
+        },
+        {
+          "address": "proxmox_download_file.ubuntu_noble_20261017",
+          "type": "proxmox_download_file",
+          "attrs": [
+            [
+              "content_type",
+              "\"import\""
+            ],
+            [
+              "datastore_id",
+              "\"local\""
+            ],
+            [
+              "file_name",
+              "\"ubuntu-noble-server-cloudimg-amd64-20261017.qcow2\""
+            ],
+            [
+              "node_name",
+              "\"pve-node-01\""
+            ],
+            [
+              "overwrite",
+              "false"
+            ],
+            [
+              "upload_timeout",
+              "3600"
+            ]
+          ]
+        },
+        {
+          "address": "proxmox_download_file.lxc_ubuntu_24_04_2",
+          "type": "proxmox_download_file",
+          "attrs": [
+            [
+              "checksum",
+              "\"75a827c4ea4b2bef42e0521f51ed869e398f56b0e6b131c3cd5d284a2e0e08b5\""
+            ],
+            [
+              "checksum_algorithm",
+              "\"sha256\""
+            ],
+            [
+              "content_type",
+              "\"vztmpl\""
+            ],
+            [
+              "datastore_id",
+              "\"local\""
+            ],
+            [
+              "file_name",
+              "\"ubuntu-24.04-standard_24.04-2_amd64.tar.zst\""
+            ],
+            [
+              "node_name",
+              "\"pve-node-01\""
+            ]
+          ]
+        },
+        {
+          "address": "proxmox_pool_membership.alpine_template",
+          "type": "proxmox_pool_membership",
+          "attrs": [
+            [
+              "vm_id",
+              "20001"
+            ]
+          ]
+        },
+        {
+          "address": "proxmox_virtual_environment_pool.env[\"dev\"]",
+          "type": "proxmox_virtual_environment_pool",
+          "attrs": []
+        },
+        {
+          "address": "proxmox_virtual_environment_pool.env[\"mgmt\"]",
+          "type": "proxmox_virtual_environment_pool",
+          "attrs": []
+        },
+        {
+          "address": "proxmox_virtual_environment_pool.env[\"prod\"]",
+          "type": "proxmox_virtual_environment_pool",
+          "attrs": []
+        },
+        {
+          "address": "proxmox_virtual_environment_pool.env[\"stage\"]",
+          "type": "proxmox_virtual_environment_pool",
+          "attrs": []
+        },
+        {
+          "address": "proxmox_virtual_environment_file.guest_agent",
+          "type": "proxmox_virtual_environment_file",
+          "attrs": [
+            [
+              "content_type",
+              "\"snippets\""
+            ],
+            [
+              "datastore_id",
+              "\"local\""
+            ],
+            [
+              "node_name",
+              "\"pve-node-01\""
+            ]
+          ]
+        },
+        {
+          "address": "proxmox_virtual_environment_file.ops_user_data",
+          "type": "proxmox_virtual_environment_file",
+          "attrs": [
+            [
+              "content_type",
+              "\"snippets\""
+            ],
+            [
+              "datastore_id",
+              "\"local\""
+            ],
+            [
+              "node_name",
+              "\"pve-node-01\""
+            ]
+          ]
+        }
+      ],
+      "dataSources": [],
+      "modules": [
+        {
+          "name": "mgmt-build-01",
+          "source": "gitlab.com/example-org/vm/proxmox",
+          "version": "1.2.0"
+        },
+        {
+          "name": "mgmt-tools-01",
+          "source": "gitlab.com/example-org/vm/proxmox",
+          "version": "1.2.0"
+        }
+      ],
+      "outputs": [
+        "backup_jobs",
+        "images",
+        "lxc_templates",
+        "pools",
+        "snippets"
+      ]
+    }
+  ],
+  "fallbacks": [
+    {
+      "machine": "Dev-Alpine-CI-01",
+      "field": "os",
+      "note": "cloned from the template looked up by name (\"alpine-3.24-cloud-template\"); OS taken from the template name"
+    },
+    {
+      "machine": "Dev-Clone-01",
+      "field": "os",
+      "note": "cloned from the template looked up by name (\"alpine-3.24-cloud-template\"); OS taken from the template name"
+    },
+    {
+      "machine": "Dev-Clone-01",
+      "field": "ip",
+      "note": "no cloud-init: the address is configured inside the guest, not in Terraform"
+    },
+    {
+      "machine": "Import-VM",
+      "field": "os",
+      "note": "hand-built VM: the code only records the OS type, not the distribution"
+    },
+    {
+      "machine": "Stage-Alpine-01",
+      "field": "os",
+      "note": "cloned from the template looked up by name (\"alpine-3.24-cloud-template\"); OS taken from the template name"
+    },
+    {
+      "machine": "Prod-Clone-01",
+      "field": "os",
+      "note": "cloned from the template looked up by name (\"alpine-3.24-cloud-template\"); OS taken from the template name"
+    },
+    {
+      "machine": "Prod-Clone-01",
+      "field": "ip",
+      "note": "no cloud-init: the address is configured inside the guest, not in Terraform"
+    }
+  ]
+}

@@ -1,0 +1,551 @@
+{
+  "file": "pve-01/.gitlab-ci.yml",
+  "stages": [
+    "lint",
+    "plan",
+    "summary",
+    "apply"
+  ],
+  "runnerTag": "example-runner",
+  "jobs": [
+    {
+      "name": "fmt",
+      "stage": "lint",
+      "line": 167,
+      "extends": [
+        ".rules-lint"
+      ],
+      "when": {
+        "main": "on_success"
+      },
+      "beforeScript": [],
+      "script": [
+        "terraform fmt -check -recursive -diff"
+      ]
+    },
+    {
+      "name": "tflint",
+      "stage": "lint",
+      "line": 173,
+      "extends": [
+        ".rules-lint"
+      ],
+      "when": {
+        "main": "on_success"
+      },
+      "beforeScript": [],
+      "script": [
+        "tflint --version",
+        "tflint --recursive --config \"${CI_PROJECT_DIR}/.tflint.hcl\" --format compact --minimum-failure-severity=warning"
+      ]
+    },
+    {
+      "name": "gitleaks",
+      "stage": "lint",
+      "line": 180,
+      "extends": [
+        ".rules-lint"
+      ],
+      "when": {
+        "main": "on_success"
+      },
+      "beforeScript": [],
+      "script": [
+        "gitleaks version",
+        "gitleaks git . --redact --no-banner --verbose"
+      ]
+    },
+    {
+      "name": "plan-summary",
+      "stage": "summary",
+      "line": 194,
+      "extends": [],
+      "when": {
+        "main": "always",
+        "staging": "always",
+        "prod": "always"
+      },
+      "beforeScript": [],
+      "script": [
+        "shopt -s nullglob\nfiles=(plan-summary/*.json)\nif [ ${#files[@]} -eq 0 ]; then echo \"No plan results in this pipeline.\"; exit 0; fi\nprintf '%-16s %-11s %4s %7s %8s %8s %7s\\n' STACK RESULT ADD CHANGE DESTROY REPLACE FORGET\njq -rs 'sort_by(.stack)[] | [.stack, .result, .create, .update, .delete, .replace, .forget] | @tsv' \"${files[@]}\" |\n  while IFS=$'\\t' read -r s r a c d rp fg; do\n    printf '%-16s %-11s %4s %7s %8s %8s %7s\\n' \"$s\" \"$r\" \"$a\" \"$c\" \"$d\" \"$rp\" \"$fg\"\n  done\nrisky=$(jq -rs '[.[] | select(.delete > 0 or .replace > 0) | .stack] | join(\", \")' \"${files[@]}\")\nif [ -n \"$risky\" ]; then\n  echo \"\"\n  echo \"DESTROY or REPLACE in: ${risky}. Read those plans before applying.\"\nfi\necho \"\"\necho \"FORGET = a removed block (read the log). A stack missing here had no plan job in this pipeline.\"\n"
+      ]
+    },
+    {
+      "name": "plan-dev-vms",
+      "stage": "plan",
+      "line": 225,
+      "extends": [
+        ".plan",
+        ".rules-main-plan"
+      ],
+      "tfRoot": "environments/dev/vms",
+      "tfEnv": "dev",
+      "when": {
+        "main": "on_success"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform validate",
+        "rc=0\nterraform plan -out=plan.cache || rc=$?\nSTACK=\"${TF_ROOT#environments/}\"\nmkdir -p \"${CI_PROJECT_DIR}/plan-summary\"\nOUT=\"${CI_PROJECT_DIR}/plan-summary/$(echo \"$STACK\" | tr '/' '-').json\"\nif [ -s plan.cache ]; then\n  terraform show -json plan.cache | jq -r '([.resource_changes[]?.change.actions?] | flatten) | {\"create\": (map(select(. == \"create\")) | length), \"update\": (map(select(. == \"update\")) | length), \"delete\": (map(select(. == \"delete\")) | length)}' > \"${CI_PROJECT_DIR}/plan.json\"\n  terraform show -json plan.cache | jq -c --arg stack \"$STACK\" --argjson rc \"$rc\" '\n    [.resource_changes[]?.change.actions] as $a\n    | {stack: $stack,\n       create: ([$a[] | select(. == [\"create\"])] | length),\n       update: ([$a[] | select(. == [\"update\"])] | length),\n       delete: ([$a[] | select(. == [\"delete\"])] | length),\n       replace: ([$a[] | select(length == 2)] | length),\n       forget: ([$a[] | select(index(\"forget\") != null)] | length)}\n    | .result = (if $rc == 1 then \"ERROR\" elif (.create + .update + .delete + .replace + .forget) > 0 then \"CHANGES\" else \"no changes\" end)' > \"$OUT\"\nelse\n  jq -nc --arg stack \"$STACK\" '{stack: $stack, result: \"ERROR\", create: 0, update: 0, delete: 0, replace: 0, forget: 0}' > \"$OUT\"\nfi\nexit $rc\n"
+      ]
+    },
+    {
+      "name": "apply-dev-vms",
+      "stage": "apply",
+      "line": 228,
+      "extends": [
+        ".apply",
+        ".rules-main-apply"
+      ],
+      "tfRoot": "environments/dev/vms",
+      "tfEnv": "dev",
+      "when": {
+        "main": "manual"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform apply -auto-approve"
+      ]
+    },
+    {
+      "name": "plan-dev-lxc",
+      "stage": "plan",
+      "line": 232,
+      "extends": [
+        ".plan",
+        ".rules-main-plan"
+      ],
+      "tfRoot": "environments/dev/lxc",
+      "tfEnv": "dev",
+      "when": {
+        "main": "on_success"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform validate",
+        "rc=0\nterraform plan -out=plan.cache || rc=$?\nSTACK=\"${TF_ROOT#environments/}\"\nmkdir -p \"${CI_PROJECT_DIR}/plan-summary\"\nOUT=\"${CI_PROJECT_DIR}/plan-summary/$(echo \"$STACK\" | tr '/' '-').json\"\nif [ -s plan.cache ]; then\n  terraform show -json plan.cache | jq -r '([.resource_changes[]?.change.actions?] | flatten) | {\"create\": (map(select(. == \"create\")) | length), \"update\": (map(select(. == \"update\")) | length), \"delete\": (map(select(. == \"delete\")) | length)}' > \"${CI_PROJECT_DIR}/plan.json\"\n  terraform show -json plan.cache | jq -c --arg stack \"$STACK\" --argjson rc \"$rc\" '\n    [.resource_changes[]?.change.actions] as $a\n    | {stack: $stack,\n       create: ([$a[] | select(. == [\"create\"])] | length),\n       update: ([$a[] | select(. == [\"update\"])] | length),\n       delete: ([$a[] | select(. == [\"delete\"])] | length),\n       replace: ([$a[] | select(length == 2)] | length),\n       forget: ([$a[] | select(index(\"forget\") != null)] | length)}\n    | .result = (if $rc == 1 then \"ERROR\" elif (.create + .update + .delete + .replace + .forget) > 0 then \"CHANGES\" else \"no changes\" end)' > \"$OUT\"\nelse\n  jq -nc --arg stack \"$STACK\" '{stack: $stack, result: \"ERROR\", create: 0, update: 0, delete: 0, replace: 0, forget: 0}' > \"$OUT\"\nfi\nexit $rc\n"
+      ]
+    },
+    {
+      "name": "apply-dev-lxc",
+      "stage": "apply",
+      "line": 235,
+      "extends": [
+        ".apply",
+        ".rules-main-apply"
+      ],
+      "tfRoot": "environments/dev/lxc",
+      "tfEnv": "dev",
+      "when": {
+        "main": "manual"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform apply -auto-approve"
+      ]
+    },
+    {
+      "name": "plan-staging-vms",
+      "stage": "plan",
+      "line": 240,
+      "extends": [
+        ".plan",
+        ".rules-staging-plan"
+      ],
+      "tfRoot": "environments/staging/vms",
+      "tfEnv": "staging",
+      "when": {
+        "staging": "on_success"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform validate",
+        "rc=0\nterraform plan -out=plan.cache || rc=$?\nSTACK=\"${TF_ROOT#environments/}\"\nmkdir -p \"${CI_PROJECT_DIR}/plan-summary\"\nOUT=\"${CI_PROJECT_DIR}/plan-summary/$(echo \"$STACK\" | tr '/' '-').json\"\nif [ -s plan.cache ]; then\n  terraform show -json plan.cache | jq -r '([.resource_changes[]?.change.actions?] | flatten) | {\"create\": (map(select(. == \"create\")) | length), \"update\": (map(select(. == \"update\")) | length), \"delete\": (map(select(. == \"delete\")) | length)}' > \"${CI_PROJECT_DIR}/plan.json\"\n  terraform show -json plan.cache | jq -c --arg stack \"$STACK\" --argjson rc \"$rc\" '\n    [.resource_changes[]?.change.actions] as $a\n    | {stack: $stack,\n       create: ([$a[] | select(. == [\"create\"])] | length),\n       update: ([$a[] | select(. == [\"update\"])] | length),\n       delete: ([$a[] | select(. == [\"delete\"])] | length),\n       replace: ([$a[] | select(length == 2)] | length),\n       forget: ([$a[] | select(index(\"forget\") != null)] | length)}\n    | .result = (if $rc == 1 then \"ERROR\" elif (.create + .update + .delete + .replace + .forget) > 0 then \"CHANGES\" else \"no changes\" end)' > \"$OUT\"\nelse\n  jq -nc --arg stack \"$STACK\" '{stack: $stack, result: \"ERROR\", create: 0, update: 0, delete: 0, replace: 0, forget: 0}' > \"$OUT\"\nfi\nexit $rc\n"
+      ]
+    },
+    {
+      "name": "apply-staging-vms",
+      "stage": "apply",
+      "line": 243,
+      "extends": [
+        ".apply",
+        ".rules-staging-apply"
+      ],
+      "tfRoot": "environments/staging/vms",
+      "tfEnv": "staging",
+      "when": {
+        "staging": "manual"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform apply -auto-approve"
+      ]
+    },
+    {
+      "name": "plan-staging-lxc",
+      "stage": "plan",
+      "line": 247,
+      "extends": [
+        ".plan",
+        ".rules-staging-plan"
+      ],
+      "tfRoot": "environments/staging/lxc",
+      "tfEnv": "staging",
+      "when": {
+        "staging": "on_success"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform validate",
+        "rc=0\nterraform plan -out=plan.cache || rc=$?\nSTACK=\"${TF_ROOT#environments/}\"\nmkdir -p \"${CI_PROJECT_DIR}/plan-summary\"\nOUT=\"${CI_PROJECT_DIR}/plan-summary/$(echo \"$STACK\" | tr '/' '-').json\"\nif [ -s plan.cache ]; then\n  terraform show -json plan.cache | jq -r '([.resource_changes[]?.change.actions?] | flatten) | {\"create\": (map(select(. == \"create\")) | length), \"update\": (map(select(. == \"update\")) | length), \"delete\": (map(select(. == \"delete\")) | length)}' > \"${CI_PROJECT_DIR}/plan.json\"\n  terraform show -json plan.cache | jq -c --arg stack \"$STACK\" --argjson rc \"$rc\" '\n    [.resource_changes[]?.change.actions] as $a\n    | {stack: $stack,\n       create: ([$a[] | select(. == [\"create\"])] | length),\n       update: ([$a[] | select(. == [\"update\"])] | length),\n       delete: ([$a[] | select(. == [\"delete\"])] | length),\n       replace: ([$a[] | select(length == 2)] | length),\n       forget: ([$a[] | select(index(\"forget\") != null)] | length)}\n    | .result = (if $rc == 1 then \"ERROR\" elif (.create + .update + .delete + .replace + .forget) > 0 then \"CHANGES\" else \"no changes\" end)' > \"$OUT\"\nelse\n  jq -nc --arg stack \"$STACK\" '{stack: $stack, result: \"ERROR\", create: 0, update: 0, delete: 0, replace: 0, forget: 0}' > \"$OUT\"\nfi\nexit $rc\n"
+      ]
+    },
+    {
+      "name": "apply-staging-lxc",
+      "stage": "apply",
+      "line": 250,
+      "extends": [
+        ".apply",
+        ".rules-staging-apply"
+      ],
+      "tfRoot": "environments/staging/lxc",
+      "tfEnv": "staging",
+      "when": {
+        "staging": "manual"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform apply -auto-approve"
+      ]
+    },
+    {
+      "name": "plan-prod-vms",
+      "stage": "plan",
+      "line": 255,
+      "extends": [
+        ".plan",
+        ".rules-prod-plan"
+      ],
+      "tfRoot": "environments/prod/vms",
+      "tfEnv": "prod",
+      "when": {
+        "prod": "on_success"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform validate",
+        "rc=0\nterraform plan -out=plan.cache || rc=$?\nSTACK=\"${TF_ROOT#environments/}\"\nmkdir -p \"${CI_PROJECT_DIR}/plan-summary\"\nOUT=\"${CI_PROJECT_DIR}/plan-summary/$(echo \"$STACK\" | tr '/' '-').json\"\nif [ -s plan.cache ]; then\n  terraform show -json plan.cache | jq -r '([.resource_changes[]?.change.actions?] | flatten) | {\"create\": (map(select(. == \"create\")) | length), \"update\": (map(select(. == \"update\")) | length), \"delete\": (map(select(. == \"delete\")) | length)}' > \"${CI_PROJECT_DIR}/plan.json\"\n  terraform show -json plan.cache | jq -c --arg stack \"$STACK\" --argjson rc \"$rc\" '\n    [.resource_changes[]?.change.actions] as $a\n    | {stack: $stack,\n       create: ([$a[] | select(. == [\"create\"])] | length),\n       update: ([$a[] | select(. == [\"update\"])] | length),\n       delete: ([$a[] | select(. == [\"delete\"])] | length),\n       replace: ([$a[] | select(length == 2)] | length),\n       forget: ([$a[] | select(index(\"forget\") != null)] | length)}\n    | .result = (if $rc == 1 then \"ERROR\" elif (.create + .update + .delete + .replace + .forget) > 0 then \"CHANGES\" else \"no changes\" end)' > \"$OUT\"\nelse\n  jq -nc --arg stack \"$STACK\" '{stack: $stack, result: \"ERROR\", create: 0, update: 0, delete: 0, replace: 0, forget: 0}' > \"$OUT\"\nfi\nexit $rc\n"
+      ]
+    },
+    {
+      "name": "apply-prod-vms",
+      "stage": "apply",
+      "line": 258,
+      "extends": [
+        ".apply",
+        ".rules-prod-apply"
+      ],
+      "tfRoot": "environments/prod/vms",
+      "tfEnv": "prod",
+      "when": {
+        "prod": "manual"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform apply -auto-approve"
+      ]
+    },
+    {
+      "name": "plan-prod-lxc",
+      "stage": "plan",
+      "line": 262,
+      "extends": [
+        ".plan",
+        ".rules-prod-plan"
+      ],
+      "tfRoot": "environments/prod/lxc",
+      "tfEnv": "prod",
+      "when": {
+        "prod": "on_success"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform validate",
+        "rc=0\nterraform plan -out=plan.cache || rc=$?\nSTACK=\"${TF_ROOT#environments/}\"\nmkdir -p \"${CI_PROJECT_DIR}/plan-summary\"\nOUT=\"${CI_PROJECT_DIR}/plan-summary/$(echo \"$STACK\" | tr '/' '-').json\"\nif [ -s plan.cache ]; then\n  terraform show -json plan.cache | jq -r '([.resource_changes[]?.change.actions?] | flatten) | {\"create\": (map(select(. == \"create\")) | length), \"update\": (map(select(. == \"update\")) | length), \"delete\": (map(select(. == \"delete\")) | length)}' > \"${CI_PROJECT_DIR}/plan.json\"\n  terraform show -json plan.cache | jq -c --arg stack \"$STACK\" --argjson rc \"$rc\" '\n    [.resource_changes[]?.change.actions] as $a\n    | {stack: $stack,\n       create: ([$a[] | select(. == [\"create\"])] | length),\n       update: ([$a[] | select(. == [\"update\"])] | length),\n       delete: ([$a[] | select(. == [\"delete\"])] | length),\n       replace: ([$a[] | select(length == 2)] | length),\n       forget: ([$a[] | select(index(\"forget\") != null)] | length)}\n    | .result = (if $rc == 1 then \"ERROR\" elif (.create + .update + .delete + .replace + .forget) > 0 then \"CHANGES\" else \"no changes\" end)' > \"$OUT\"\nelse\n  jq -nc --arg stack \"$STACK\" '{stack: $stack, result: \"ERROR\", create: 0, update: 0, delete: 0, replace: 0, forget: 0}' > \"$OUT\"\nfi\nexit $rc\n"
+      ]
+    },
+    {
+      "name": "apply-prod-lxc",
+      "stage": "apply",
+      "line": 265,
+      "extends": [
+        ".apply",
+        ".rules-prod-apply"
+      ],
+      "tfRoot": "environments/prod/lxc",
+      "tfEnv": "prod",
+      "when": {
+        "prod": "manual"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform apply -auto-approve"
+      ]
+    },
+    {
+      "name": "plan-mgmt-vms",
+      "stage": "plan",
+      "line": 270,
+      "extends": [
+        ".plan",
+        ".rules-main-plan"
+      ],
+      "tfRoot": "environments/mgmt/vms",
+      "tfEnv": "mgmt",
+      "when": {
+        "main": "on_success"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform validate",
+        "rc=0\nterraform plan -out=plan.cache || rc=$?\nSTACK=\"${TF_ROOT#environments/}\"\nmkdir -p \"${CI_PROJECT_DIR}/plan-summary\"\nOUT=\"${CI_PROJECT_DIR}/plan-summary/$(echo \"$STACK\" | tr '/' '-').json\"\nif [ -s plan.cache ]; then\n  terraform show -json plan.cache | jq -r '([.resource_changes[]?.change.actions?] | flatten) | {\"create\": (map(select(. == \"create\")) | length), \"update\": (map(select(. == \"update\")) | length), \"delete\": (map(select(. == \"delete\")) | length)}' > \"${CI_PROJECT_DIR}/plan.json\"\n  terraform show -json plan.cache | jq -c --arg stack \"$STACK\" --argjson rc \"$rc\" '\n    [.resource_changes[]?.change.actions] as $a\n    | {stack: $stack,\n       create: ([$a[] | select(. == [\"create\"])] | length),\n       update: ([$a[] | select(. == [\"update\"])] | length),\n       delete: ([$a[] | select(. == [\"delete\"])] | length),\n       replace: ([$a[] | select(length == 2)] | length),\n       forget: ([$a[] | select(index(\"forget\") != null)] | length)}\n    | .result = (if $rc == 1 then \"ERROR\" elif (.create + .update + .delete + .replace + .forget) > 0 then \"CHANGES\" else \"no changes\" end)' > \"$OUT\"\nelse\n  jq -nc --arg stack \"$STACK\" '{stack: $stack, result: \"ERROR\", create: 0, update: 0, delete: 0, replace: 0, forget: 0}' > \"$OUT\"\nfi\nexit $rc\n"
+      ]
+    },
+    {
+      "name": "apply-mgmt-vms",
+      "stage": "apply",
+      "line": 273,
+      "extends": [
+        ".apply",
+        ".rules-main-apply"
+      ],
+      "tfRoot": "environments/mgmt/vms",
+      "tfEnv": "mgmt",
+      "when": {
+        "main": "manual"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform apply -auto-approve"
+      ]
+    },
+    {
+      "name": "plan-mgmt-lxc",
+      "stage": "plan",
+      "line": 277,
+      "extends": [
+        ".plan",
+        ".rules-main-plan"
+      ],
+      "tfRoot": "environments/mgmt/lxc",
+      "tfEnv": "mgmt",
+      "when": {
+        "main": "on_success"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform validate",
+        "rc=0\nterraform plan -out=plan.cache || rc=$?\nSTACK=\"${TF_ROOT#environments/}\"\nmkdir -p \"${CI_PROJECT_DIR}/plan-summary\"\nOUT=\"${CI_PROJECT_DIR}/plan-summary/$(echo \"$STACK\" | tr '/' '-').json\"\nif [ -s plan.cache ]; then\n  terraform show -json plan.cache | jq -r '([.resource_changes[]?.change.actions?] | flatten) | {\"create\": (map(select(. == \"create\")) | length), \"update\": (map(select(. == \"update\")) | length), \"delete\": (map(select(. == \"delete\")) | length)}' > \"${CI_PROJECT_DIR}/plan.json\"\n  terraform show -json plan.cache | jq -c --arg stack \"$STACK\" --argjson rc \"$rc\" '\n    [.resource_changes[]?.change.actions] as $a\n    | {stack: $stack,\n       create: ([$a[] | select(. == [\"create\"])] | length),\n       update: ([$a[] | select(. == [\"update\"])] | length),\n       delete: ([$a[] | select(. == [\"delete\"])] | length),\n       replace: ([$a[] | select(length == 2)] | length),\n       forget: ([$a[] | select(index(\"forget\") != null)] | length)}\n    | .result = (if $rc == 1 then \"ERROR\" elif (.create + .update + .delete + .replace + .forget) > 0 then \"CHANGES\" else \"no changes\" end)' > \"$OUT\"\nelse\n  jq -nc --arg stack \"$STACK\" '{stack: $stack, result: \"ERROR\", create: 0, update: 0, delete: 0, replace: 0, forget: 0}' > \"$OUT\"\nfi\nexit $rc\n"
+      ]
+    },
+    {
+      "name": "apply-mgmt-lxc",
+      "stage": "apply",
+      "line": 280,
+      "extends": [
+        ".apply",
+        ".rules-main-apply"
+      ],
+      "tfRoot": "environments/mgmt/lxc",
+      "tfEnv": "mgmt",
+      "when": {
+        "main": "manual"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform apply -auto-approve"
+      ]
+    },
+    {
+      "name": "plan-mgmt-firewall",
+      "stage": "plan",
+      "line": 284,
+      "extends": [
+        ".plan",
+        ".rules-main-plan"
+      ],
+      "tfRoot": "environments/mgmt/firewall",
+      "tfEnv": "mgmt",
+      "when": {
+        "main": "on_success"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform validate",
+        "rc=0\nterraform plan -out=plan.cache || rc=$?\nSTACK=\"${TF_ROOT#environments/}\"\nmkdir -p \"${CI_PROJECT_DIR}/plan-summary\"\nOUT=\"${CI_PROJECT_DIR}/plan-summary/$(echo \"$STACK\" | tr '/' '-').json\"\nif [ -s plan.cache ]; then\n  terraform show -json plan.cache | jq -r '([.resource_changes[]?.change.actions?] | flatten) | {\"create\": (map(select(. == \"create\")) | length), \"update\": (map(select(. == \"update\")) | length), \"delete\": (map(select(. == \"delete\")) | length)}' > \"${CI_PROJECT_DIR}/plan.json\"\n  terraform show -json plan.cache | jq -c --arg stack \"$STACK\" --argjson rc \"$rc\" '\n    [.resource_changes[]?.change.actions] as $a\n    | {stack: $stack,\n       create: ([$a[] | select(. == [\"create\"])] | length),\n       update: ([$a[] | select(. == [\"update\"])] | length),\n       delete: ([$a[] | select(. == [\"delete\"])] | length),\n       replace: ([$a[] | select(length == 2)] | length),\n       forget: ([$a[] | select(index(\"forget\") != null)] | length)}\n    | .result = (if $rc == 1 then \"ERROR\" elif (.create + .update + .delete + .replace + .forget) > 0 then \"CHANGES\" else \"no changes\" end)' > \"$OUT\"\nelse\n  jq -nc --arg stack \"$STACK\" '{stack: $stack, result: \"ERROR\", create: 0, update: 0, delete: 0, replace: 0, forget: 0}' > \"$OUT\"\nfi\nexit $rc\n"
+      ]
+    },
+    {
+      "name": "apply-mgmt-firewall",
+      "stage": "apply",
+      "line": 287,
+      "extends": [
+        ".apply",
+        ".rules-main-apply"
+      ],
+      "tfRoot": "environments/mgmt/firewall",
+      "tfEnv": "mgmt",
+      "when": {
+        "main": "manual"
+      },
+      "beforeScript": [
+        "export TF_HTTP_USERNAME=\"gitlab-ci-token\"",
+        "export TF_HTTP_PASSWORD=\"${CI_JOB_TOKEN}\"",
+        "export TF_TOKEN_gitlab_com=\"${CI_JOB_TOKEN}\"",
+        "echo \"Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}\"",
+        "cd \"${TF_ROOT}\"",
+        "STATE_NAME=\"$(echo \"${TF_ROOT#environments/}\" | tr '/' '-')\"\necho \"Stack ${TF_ROOT}, expected state ${STATE_NAME}\"\nif ! grep -q \"/terraform/state/${STATE_NAME}\\\"\" _backend.tf; then\n  echo \"ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'\"\n  exit 1\nfi\n",
+        "terraform init -reconfigure"
+      ],
+      "script": [
+        "terraform apply -auto-approve"
+      ]
+    }
+  ]
+}
