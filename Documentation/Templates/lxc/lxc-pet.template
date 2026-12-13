@@ -1,0 +1,115 @@
+# =============================================================================
+# TEMPLATE: LXC pet (one container per file)
+# =============================================================================
+# Use for a container you'd be upset to lose (unique, holds data or config).
+# For interchangeable containers, use lxc-cattle-group.tf instead.
+#
+# How to use:
+#   1. Copy to environments/<env>/lxc/<Hostname>.tf
+#   2. Replace every CHANGE-ME value, delete optional lines you don't need
+#   3. Add this container to the stack's _outputs.tf (block at the bottom)
+#   4. Local check:  ..\..\..\load-env.ps1
+#                    terraform init        (needed: new module block)
+#                    terraform fmt -check
+#                    terraform plan        -> expect "1 to add", nothing else
+#   5. Commit, push, apply through the pipeline
+#
+# Before you start:
+#   - Free VMID:  pct list / qm list on Proxmox
+#   - Free IP:    outside the DHCP range, not in use
+#   - Module name ("change-me" below): lowercase-with-hyphens, unique in the
+#     stack. It becomes the Terraform address; renaming it later needs a
+#     moved block (Task 13).
+#
+# Module rules (plan fails if broken, Task 14):
+#   hostname      letters, digits, hyphens; no underscores/spaces; max 63
+#   container_id  100-999999999, or remove the line to auto-assign
+#   ip_address    "dhcp" or "x.x.x.x/nn"
+#   tags          EXACTLY ONE of dev, mgmt, prod, stage (extra labels OK)
+#   cpu_cores >= 1, memory_mb >= 128, disk_size_gb >= 1
+#   firewall_enabled = true needs firewall = true and >= 1 security group
+#   security_groups  lowercase, digits, "-" (e.g. "base", "web-admin")
+#
+# Docs: task-14-variables-validation-locals-outputs.md,
+#       runbook-guest-firewall.md (guest firewall)
+# =============================================================================
+
+module "change-me" {
+  source  = "gitlab.com/example-org/lxc/proxmox"
+  version = "1.2.1" # pin exactly (latest: see the terraform-proxmox-lxc registry); bump per environment
+
+  # identity
+  hostname     = "Change-Me"                     # CHANGE-ME
+  container_id = 8899                            # CHANGE-ME (free VMID)
+  tags         = ["dev"]                         # CHANGE-ME: dev | mgmt | prod | stage
+  description  = "CHANGE-ME: what this container is for"
+
+  # network
+  # gateway is calculated as the .1 of the IP's network; bridge defaults to vmbr0
+  ip_address = "10.20.30.140/24" # CHANGE-ME (or "dhcp")
+  # gateway  = "10.20.30.250"     # only if this network's gateway is NOT .1
+
+  # size
+  cpu_cores    = 1
+  memory_mb    = 512
+  swap_mb      = 512
+  disk_size_gb = 8
+
+  # access
+  password = var.lxc_password
+  ssh_keys = [] # e.g. ["ssh-ed25519 AAAA... ops@example.internal"]
+
+  # behaviour
+  on_boot    = true
+  protection = false # true = Proxmox blocks deletion from ANY tool (use for pets)
+
+  # guest firewall (optional, off by default). On = incoming traffic DROPPED
+  # unless a group allows it. Groups must already exist (mgmt-firewall stack).
+  # Check what the container listens on first: runbook-guest-firewall.md
+  # firewall_enabled = true
+  # security_groups  = ["base"] # base = SSH from admins, ping from LAN
+
+  # optional: module defaults shown, uncomment only to change
+  # node_name        = "pve-node-01"
+  # template_file_id = "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst"
+  # os_type          = "ubuntu"
+  # datastore_id     = "local-lvm"
+  # network_bridge   = "vmbr0"
+  # unprivileged     = true
+  # nesting          = false # true for Docker inside LXC
+  # firewall         = true  # NIC flag (switch #3); must stay true for the guest firewall
+  #
+  # Devices are only applied at creation. The module ignores later changes
+  # (ignore_changes = [device_passthrough]).
+  # device_passthrough = [
+  #   { path = "/dev/dri/renderD128" },
+  # ]
+}
+
+# =============================================================================
+# _outputs.tf entry for this container (copy into the stack's _outputs.tf)
+# =============================================================================
+# If _outputs.tf already exists, add this entry inside the existing map
+# (or inside the pets part of merge(...)):
+#
+#     (module.change-me.hostname) = {
+#       id      = module.change-me.container_id
+#       ip      = module.change-me.ip_address
+#       gateway = module.change-me.gateway
+#     }
+#
+# If the stack has no _outputs.tf yet, create it with:
+#
+# output "containers" {
+#   description = "Containers in this stack: hostname => id, IP, gateway"
+#   value = {
+#     (module.change-me.hostname) = {
+#       id      = module.change-me.container_id
+#       ip      = module.change-me.ip_address
+#       gateway = module.change-me.gateway
+#     }
+#   }
+# }
+#
+# When the container is removed: delete this file AND its _outputs.tf entry
+# in the same commit, or the plan fails with "Reference to undeclared module".

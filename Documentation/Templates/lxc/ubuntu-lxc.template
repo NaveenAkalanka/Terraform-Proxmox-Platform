@@ -1,0 +1,23 @@
+module "Init-Server" {
+  source  = "gitlab.com/example-org/lxc/proxmox"
+  version = "1.2.1" # pin exactly (latest: see the terraform-proxmox-lxc registry); bump per environment
+  
+  hostname         = "Init-Server"    # name
+  container_id     = 118               # id
+  template_file_id = "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst"  # os
+  cpu_cores        = 2                 # cpu
+  memory_mb        = 4096              # ram
+  swap_mb          = 2048               # swap
+  disk_size_gb     = 8               # storage
+  ip_address       = "10.20.10.81/24" # network
+  gateway          = "10.20.10.1"     # network
+  network_bridge   = "vmbr0"           # network
+  on_boot          = true              # start at boot
+  nesting          = true              # features
+  unprivileged     = true              # security
+  firewall         = true              # network
+  os_type          = "ubuntu"          # os type
+  tags             = ["dev"]
+  password         = var.lxc_password     # access
+  ssh_keys         = []                # access
+}

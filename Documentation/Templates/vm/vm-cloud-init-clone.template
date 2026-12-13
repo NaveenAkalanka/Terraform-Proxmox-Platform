@@ -1,0 +1,90 @@
+# =============================================================================
+# TEMPLATE: VM cloned from a template (found by name) + cloud-init
+# =============================================================================
+# Builds a VM by full-cloning a Proxmox template and configuring it with
+# cloud-init (user, SSH key, static IP). The template ID comes from the
+# lookup in _lookups.tf, never typed by hand.
+#
+# Requires in the same stack:
+#   _lookups.tf  (copy of templates/vm-template-lookup.tf)
+#
+# How to use:
+#   1. Copy to environments/<env>/vms/<Vm-Name>.tf
+#   2. Replace every CHANGE-ME value
+#   3. Local check:  ..\..\..\load-env.ps1
+#                    terraform init        (needed: new module block)
+#                    terraform fmt -check
+#                    terraform plan        -> expect "1 to add", and inside
+#                                             clone: vm_id = <template VMID>
+#   4. Commit, push, apply through the pipeline (clone + boot ~1-2 min)
+#   5. Verify:  qm config <vm_id> | grep -E '^(name|tags|ipconfig0):'
+#               ssh <user>@<ip> "hostname"
+#
+# Before you start:
+#   - Free VMID (qm list / pct list) and free IP outside the DHCP range
+#   - disk_size_gb must be >= the template's disk (Proxmox can't shrink)
+#   - Module name ("change-me" below): lowercase-with-hyphens, unique in the
+#     stack; renaming later needs a moved block (Task 13)
+#
+# WARNING: the VM module has NO input validation yet (unlike the LXC module).
+#   Typos in IP, gateway or tags are NOT caught at plan time. Check by hand:
+#   - IP has a prefix (/24), gateway is a plain IP
+#   - tags contain exactly one of dev, mgmt, prod, stage
+#   - the VM module has no automatic gateway: set cloud_init_ipv4_gateway
+#
+# Removing it later: delete this file, then run
+#   ssh-keygen -R <ip>
+# so a future machine on the same IP doesn't trigger a host key warning.
+#
+# Docs: task-16-data-sources-functions.md, task-10-cloud-init-vms.md
+# =============================================================================
+
+module "change-me" {
+  source  = "gitlab.com/example-org/vm/proxmox"
+  version = "1.2.0" # pin exactly (latest: see the terraform-proxmox-vm registry); bump per environment
+
+  vm_name     = "Change-Me"              # CHANGE-ME
+  vm_id       = 8899                     # CHANGE-ME (free VMID)
+  template_id = local.alpine_template_id # from _lookups.tf, no number typed
+
+  # size
+  cpu_cores    = 1
+  memory_mb    = 512
+  disk_size_gb = 2 # >= template disk
+  on_boot      = false
+
+  # cloud-init
+  cloud_init_enabled      = true
+  cloud_init_upgrade      = false   # Alpine: apk upgrade fails (Task 10). true for Debian/Rocky
+  cloud_init_user         = "alpine" # Alpine: alpine | Debian: debian | Rocky: rocky
+  cloud_init_ssh_keys     = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICzagai0R05+sfPNy7Hazz1QTzpCKVUc/pBa9X/DlJbg ops@example.internal"]
+  cloud_init_ipv4_address = "10.20.30.140/24" # CHANGE-ME (or "dhcp")
+  cloud_init_ipv4_gateway = "10.20.30.1"      # remove for dhcp
+  # cloud_init_password   = var.lxc_password   # only if password login is needed
+  #                                            # and the stack declares the variable
+
+  tags        = ["dev"] # CHANGE-ME: dev | mgmt | prod | stage (+ labels)
+  description = "CHANGE-ME: what this VM is for"
+
+  # optional: module defaults shown, uncomment only to change
+  # node_name      = "pve-node-01"
+  # datastore_id   = "local-lvm"
+  # network_bridge = "vmbr0"
+  # cpu_type       = "x86-64-v2-AES"
+  # firewall       = true
+  # agent_enabled  = false # true only if qemu-guest-agent is installed (Task 18)
+  # os_type        = "l26"
+}
+
+# =============================================================================
+# Optional _outputs.tf entry (the VM module outputs vm_id, vm_name, node_name;
+# it has no IP output yet)
+# =============================================================================
+# output "vms" {
+#   description = "VMs in this stack: name => id"
+#   value = {
+#     (module.change-me.vm_name) = {
+#       id = module.change-me.vm_id
+#     }
+#   }
+# }

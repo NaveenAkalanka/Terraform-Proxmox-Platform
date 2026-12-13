@@ -1,0 +1,289 @@
+# Sanitized showcase copy. Not connected to real infrastructure.
+
+default:
+  tags:
+    - example-runner
+
+variables:
+  TF_VAR_proxmox_endpoint: ${PROXMOX_ENDPOINT}
+  TF_VAR_proxmox_api_token: ${PROXMOX_API_TOKEN}
+  TF_VAR_lxc_password: ${LXC_PASSWORD}
+
+# Drift detection (Task 24): in scheduled pipelines every `terraform plan` also gets
+# -detailed-exitcode, so a plan that finds ANY change exits 2 and fails the job.
+# Push and MR pipelines are unchanged (the last rule lets them run as before).
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      variables:
+        TF_CLI_ARGS_plan: "-detailed-exitcode"
+    - when: always
+
+stages:
+  - lint
+  - plan
+  - summary
+  - apply
+
+# =====================================================================
+# Templates (Task 25). The job logic lives here, once.
+# A stack only says WHICH folder (TF_ROOT) and WHICH branch (rules).
+# =====================================================================
+
+# Every Terraform job: credentials, guard, init.
+# The state address comes from the stack's own _backend.tf (same file the PC uses),
+# so PC and CI can never point at different states.
+.terraform:
+  before_script:
+    - export TF_HTTP_USERNAME="gitlab-ci-token"
+    - export TF_HTTP_PASSWORD="${CI_JOB_TOKEN}" # state API login, never written to disk
+    - export TF_TOKEN_gitlab_com="${CI_JOB_TOKEN}" # read private modules from the GitLab registry
+    # Which Proxmox token this job got (Task 27): only the ID before "=", never the secret.
+    # Each environment has its own token, scoped to its GitLab environment.
+    - echo "Environment ${TF_ENV}, Proxmox token ${TF_VAR_proxmox_api_token%%=*}"
+    - cd "${TF_ROOT}"
+    # Guard: the state in _backend.tf must match the folder (environments/dev/lxc -> dev-lxc).
+    # Catches a copied stack whose _backend.tf still points at the old stack's state.
+    - |
+      STATE_NAME="$(echo "${TF_ROOT#environments/}" | tr '/' '-')"
+      echo "Stack ${TF_ROOT}, expected state ${STATE_NAME}"
+      if ! grep -q "/terraform/state/${STATE_NAME}\"" _backend.tf; then
+        echo "ERROR: _backend.tf in ${TF_ROOT} does not use state '${STATE_NAME}'"
+        exit 1
+      fi
+    - terraform init -reconfigure # CI always starts from a clean folder
+
+# validate + plan in one job (plan needs a valid config anyway).
+# Counts only (create/update/delete) for the MR widget. plan.cache can hold secrets: never uploaded.
+# environment "prepare": the job gets the environment's variables (its Proxmox token),
+# but a plan isn't recorded as a deployment.
+.plan:
+  extends: .terraform
+  stage: plan
+  environment:
+    name: $TF_ENV
+    action: prepare
+  script:
+    - terraform validate
+    # Plan, then save counts even when the plan job fails (exit 2 = changes on drift nights,
+    # exit 1 = error), so plan-summary sees every stack. Counts only: plan.cache never leaves the runner.
+    - |
+      rc=0
+      terraform plan -out=plan.cache || rc=$?
+      STACK="${TF_ROOT#environments/}"
+      mkdir -p "${CI_PROJECT_DIR}/plan-summary"
+      OUT="${CI_PROJECT_DIR}/plan-summary/$(echo "$STACK" | tr '/' '-').json"
+      if [ -s plan.cache ]; then
+        terraform show -json plan.cache | jq -r '([.resource_changes[]?.change.actions?] | flatten) | {"create": (map(select(. == "create")) | length), "update": (map(select(. == "update")) | length), "delete": (map(select(. == "delete")) | length)}' > "${CI_PROJECT_DIR}/plan.json"
+        terraform show -json plan.cache | jq -c --arg stack "$STACK" --argjson rc "$rc" '
+          [.resource_changes[]?.change.actions] as $a
+          | {stack: $stack,
+             create: ([$a[] | select(. == ["create"])] | length),
+             update: ([$a[] | select(. == ["update"])] | length),
+             delete: ([$a[] | select(. == ["delete"])] | length),
+             replace: ([$a[] | select(length == 2)] | length),
+             forget: ([$a[] | select(index("forget") != null)] | length)}
+          | .result = (if $rc == 1 then "ERROR" elif (.create + .update + .delete + .replace + .forget) > 0 then "CHANGES" else "no changes" end)' > "$OUT"
+      else
+        jq -nc --arg stack "$STACK" '{stack: $stack, result: "ERROR", create: 0, update: 0, delete: 0, replace: 0, forget: 0}' > "$OUT"
+      fi
+      exit $rc
+  after_script:
+    - rm -f "${CI_PROJECT_DIR}/${TF_ROOT}/plan.cache"
+  artifacts:
+    when: always # also from failed plans (drift nights), so the summary has every stack
+    expire_in: 1 week
+    paths:
+      - plan-summary/ # counts only, no plan content
+    reports:
+      terraform: plan.json
+
+# An apply IS a deployment: GitLab records it under Operate -> Environments.
+.apply:
+  extends: .terraform
+  stage: apply
+  environment:
+    name: $TF_ENV
+  script:
+    - terraform apply -auto-approve
+
+# ---- when jobs run ----
+# Rules for stacks that deploy from main (dev, mgmt): push and nightly drift check.
+.rules-main-plan:
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+# Rules for promoted stacks: an MR INTO the branch (plan before merge),
+# a push to the branch (the merge itself) and the nightly drift check.
+.rules-staging-plan:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "staging"
+    - if: $CI_COMMIT_BRANCH == "staging"
+
+.rules-prod-plan:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "prod"
+    - if: $CI_COMMIT_BRANCH == "prod"
+
+# Apply: manual, on the branch only, never in a scheduled (drift) pipeline.
+# allow_failure: true keeps an unclicked apply from marking the pipeline "blocked".
+.rules-main-apply:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+      allow_failure: true
+
+.rules-staging-apply:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_COMMIT_BRANCH == "staging"
+      when: manual
+      allow_failure: true
+
+.rules-prod-apply:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_COMMIT_BRANCH == "prod"
+      when: manual
+      allow_failure: true
+
+# Quality gates: in MR pipelines (a gate BEFORE merge) and on pushes to main and other branches. Not on staging/prod pushes (same code, already checked in the MR), not at night.
+.rules-lint:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "staging" || $CI_COMMIT_BRANCH == "prod"
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+# =====================================================================
+# Quality gates (whole repo)
+# =====================================================================
+fmt:
+  extends: .rules-lint
+  stage: lint
+  script:
+    - terraform fmt -check -recursive -diff
+
+tflint:
+  extends: .rules-lint
+  stage: lint
+  script:
+    - tflint --version
+    - tflint --recursive --config "${CI_PROJECT_DIR}/.tflint.hcl" --format compact --minimum-failure-severity=warning
+
+gitleaks:
+  extends: .rules-lint
+  stage: lint
+  variables:
+    GIT_STRATEGY: clone # a fresh clone for this job...
+    GIT_DEPTH: "0" # ...with the FULL history: a secret in any old commit counts
+  script:
+    - gitleaks version
+    - gitleaks git . --redact --no-banner --verbose
+
+# =====================================================================
+# Plan summary: one table for the whole pipeline (counts from every plan job,
+# failed ones included). Runs whenever plans can run; needs only jq.
+# =====================================================================
+plan-summary:
+  stage: summary
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && ($CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "staging" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "prod")
+      when: always
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "staging" || $CI_COMMIT_BRANCH == "prod"
+      when: always
+  script:
+    - |
+      shopt -s nullglob
+      files=(plan-summary/*.json)
+      if [ ${#files[@]} -eq 0 ]; then echo "No plan results in this pipeline."; exit 0; fi
+      printf '%-16s %-11s %4s %7s %8s %8s %7s\n' STACK RESULT ADD CHANGE DESTROY REPLACE FORGET
+      jq -rs 'sort_by(.stack)[] | [.stack, .result, .create, .update, .delete, .replace, .forget] | @tsv' "${files[@]}" |
+        while IFS=$'\t' read -r s r a c d rp fg; do
+          printf '%-16s %-11s %4s %7s %8s %8s %7s\n' "$s" "$r" "$a" "$c" "$d" "$rp" "$fg"
+        done
+      risky=$(jq -rs '[.[] | select(.delete > 0 or .replace > 0) | .stack] | join(", ")' "${files[@]}")
+      if [ -n "$risky" ]; then
+        echo ""
+        echo "DESTROY or REPLACE in: ${risky}. Read those plans before applying."
+      fi
+      echo ""
+      echo "FORGET = a removed block (read the log). A stack missing here had no plan job in this pipeline."
+
+# =====================================================================
+# Stacks. A new stack = 2 jobs below + its folder with a matching _backend.tf.
+# TF_ENV = the GitLab environment (and so the Proxmox token the job gets).
+# =====================================================================
+
+# ---- dev (deploys from main) ----
+plan-dev-vms:
+  extends: [.plan, .rules-main-plan]
+  variables: { TF_ROOT: environments/dev/vms, TF_ENV: dev }
+apply-dev-vms:
+  extends: [.apply, .rules-main-apply]
+  variables: { TF_ROOT: environments/dev/vms, TF_ENV: dev }
+
+plan-dev-lxc:
+  extends: [.plan, .rules-main-plan]
+  variables: { TF_ROOT: environments/dev/lxc, TF_ENV: dev }
+apply-dev-lxc:
+  extends: [.apply, .rules-main-apply]
+  variables: { TF_ROOT: environments/dev/lxc, TF_ENV: dev }
+
+# ---- staging (promoted: MR main -> staging) ----
+plan-staging-vms:
+  extends: [.plan, .rules-staging-plan]
+  variables: { TF_ROOT: environments/staging/vms, TF_ENV: staging }
+apply-staging-vms:
+  extends: [.apply, .rules-staging-apply]
+  variables: { TF_ROOT: environments/staging/vms, TF_ENV: staging }
+
+plan-staging-lxc:
+  extends: [.plan, .rules-staging-plan]
+  variables: { TF_ROOT: environments/staging/lxc, TF_ENV: staging }
+apply-staging-lxc:
+  extends: [.apply, .rules-staging-apply]
+  variables: { TF_ROOT: environments/staging/lxc, TF_ENV: staging }
+
+# ---- prod (promoted: MR staging -> prod) ----
+plan-prod-vms:
+  extends: [.plan, .rules-prod-plan]
+  variables: { TF_ROOT: environments/prod/vms, TF_ENV: prod }
+apply-prod-vms:
+  extends: [.apply, .rules-prod-apply]
+  variables: { TF_ROOT: environments/prod/vms, TF_ENV: prod }
+
+plan-prod-lxc:
+  extends: [.plan, .rules-prod-plan]
+  variables: { TF_ROOT: environments/prod/lxc, TF_ENV: prod }
+apply-prod-lxc:
+  extends: [.apply, .rules-prod-apply]
+  variables: { TF_ROOT: environments/prod/lxc, TF_ENV: prod }
+
+# ---- mgmt (deploys from main) ----
+plan-mgmt-vms:
+  extends: [.plan, .rules-main-plan]
+  variables: { TF_ROOT: environments/mgmt/vms, TF_ENV: mgmt }
+apply-mgmt-vms:
+  extends: [.apply, .rules-main-apply]
+  variables: { TF_ROOT: environments/mgmt/vms, TF_ENV: mgmt }
+
+plan-mgmt-lxc:
+  extends: [.plan, .rules-main-plan]
+  variables: { TF_ROOT: environments/mgmt/lxc, TF_ENV: mgmt }
+apply-mgmt-lxc:
+  extends: [.apply, .rules-main-apply]
+  variables: { TF_ROOT: environments/mgmt/lxc, TF_ENV: mgmt }
+
+plan-mgmt-firewall:
+  extends: [.plan, .rules-main-plan]
+  variables: { TF_ROOT: environments/mgmt/firewall, TF_ENV: mgmt }
+apply-mgmt-firewall:
+  extends: [.apply, .rules-main-apply]
+  variables: { TF_ROOT: environments/mgmt/firewall, TF_ENV: mgmt }

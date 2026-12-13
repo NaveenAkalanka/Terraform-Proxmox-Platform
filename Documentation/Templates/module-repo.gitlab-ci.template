@@ -1,0 +1,95 @@
+# Sanitized showcase copy. Not connected to real infrastructure.
+# =============================================================================
+# TEMPLATE: .gitlab-ci.yml for a Terraform module repo
+# =============================================================================
+# Checks every push (fmt, validate, test, tflint, gitleaks) and publishes to the GitLab Terraform
+# module registry when a vX.Y.Z tag is pushed. publish only runs if EVERY
+# check job passed: a failing test means nothing is published.
+#
+# How to use:
+#   1. Copy to the root of the module repo as .gitlab-ci.yml
+#   2. Replace the CHANGE-ME value (MODULE_NAME)
+#   3. Repo setup first (runbook-module-release.md, section D):
+#        - project runner enabled, instance runners off
+#        - protected tags v*, Maintainers
+#        - job token access for every repo that uses the module (pve-01, ...)
+#   4. Also needed in the repo: .tflint.hcl (plugin "terraform" { enabled = true
+#      preset = "all" }), and tflint + gitleaks installed on the runner
+#      (runbook-ci-quality-gates.md).
+#   5. Tests in tests/*.tftest.hcl with mock_provider (no Proxmox, no secrets).
+#      Without a tests/ folder, the test job passes with 0 tests: add tests.
+#   6. Push: all check jobs run. Release: git tag -a vX.Y.Z, git push origin vX.Y.Z
+#
+# Registry address of the module:
+#   gitlab.com/example-org/<MODULE_NAME>/<MODULE_SYSTEM>
+#   e.g. MODULE_NAME lxc + MODULE_SYSTEM proxmox = gitlab.com/example-org/lxc/proxmox
+#   Pick the name once: renaming later means a new registry address for every caller.
+#
+# Runs on a shell runner: no Docker images, no Proxmox
+# access, no secrets. CI_JOB_TOKEN is created per job by GitLab.
+#
+# Docs: runbook-module-release.md, task-20-module-versioning.md,
+#       task-21-module-testing.md, task-22-ci-quality-gates.md
+# =============================================================================
+
+default:
+  tags:
+    - example-runner
+
+stages:
+  - check
+  - publish
+
+fmt:
+  stage: check
+  script:
+    - terraform version
+    - terraform fmt -check -recursive -diff
+
+validate:
+  stage: check
+  script:
+    # no lock file in a module repo: tests the NEWEST provider in versions.tf's range
+    - terraform init -backend=false -input=false
+    - terraform validate
+
+test:
+  stage: check
+  script:
+    # tests/*.tftest.hcl: mock provider, plan only, nothing created
+    - terraform init -backend=false -input=false
+    - terraform test
+
+tflint:
+  stage: check
+  script:
+    - tflint --version
+    - tflint --format compact --minimum-failure-severity=warning
+
+gitleaks:
+  stage: check
+  variables:
+    GIT_STRATEGY: clone # fresh clone...
+    GIT_DEPTH: "0" # ...with the full history: a secret in any old commit counts
+  script:
+    - gitleaks version
+    - gitleaks git . --redact --no-banner --verbose
+
+publish:
+  stage: publish
+  rules:
+    # only for tags like v1.2.3 (not branches, not other tag names)
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+  variables:
+    MODULE_NAME: change-me # CHANGE-ME: lowercase, e.g. lxc, vm, firewall
+    MODULE_SYSTEM: proxmox # the provider the module is for
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}" # v1.0.0 -> 1.0.0
+    - echo "Publishing ${MODULE_NAME}/${MODULE_SYSTEM} ${VERSION}"
+    - tar -czf module.tgz *.tf README.md CHANGELOG.md
+    - tar -tzf module.tgz
+    - >
+      curl --fail-with-body --silent --show-error
+      --header "JOB-TOKEN: ${CI_JOB_TOKEN}"
+      --upload-file module.tgz
+      "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/terraform/modules/${MODULE_NAME}/${MODULE_SYSTEM}/${VERSION}/file"

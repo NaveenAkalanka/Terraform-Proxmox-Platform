@@ -1,0 +1,63 @@
+# =============================================================================
+# TEMPLATE: VM template lookup (data source)
+# =============================================================================
+# Finds a Proxmox VM template by what it IS (a template with this exact name),
+# not by its VMID, which changes if the template is ever rebuilt.
+#
+# How to use:
+#   1. Copy to environments/<env>/vms/_lookups.tf (once per stack)
+#   2. Set template_name to the template's exact name (qm list on Proxmox)
+#   3. terraform plan -> "Changes to Outputs: + <name>_template_id = <VMID>"
+#   4. VMs in this stack use:  template_id = local.alpine_template_id
+#
+# Switching to a new template later:
+#   - change ONLY the name in locals (e.g. alpine-3.25-cloud-template)
+#   - READ THE PLAN: existing VMs cloned from the old template see a new
+#     template_id too. Check whether the plan wants to replace them.
+#
+# Safety: the postcondition stops the plan if 0 or 2+ templates match,
+# instead of passing a null template_id on to a VM.
+#
+# Docs: task-16-data-sources-functions.md
+# =============================================================================
+
+locals {
+  alpine_template_name = "alpine-3.24-cloud-template" # CHANGE-ME: exact name from qm list
+}
+
+data "proxmox_virtual_environment_vms" "alpine_template" {
+  node_name = "pve-node-01"
+
+  filter {
+    name   = "template"
+    values = [true]
+  }
+
+  filter {
+    name   = "name"
+    values = [local.alpine_template_name]
+  }
+
+  lifecycle {
+    postcondition {
+      condition     = length(self.vms) == 1
+      error_message = "Expected exactly one template named ${local.alpine_template_name}, found ${length(self.vms)}."
+    }
+  }
+}
+
+locals {
+  alpine_template_id = one(data.proxmox_virtual_environment_vms.alpine_template.vms[*].vm_id)
+}
+
+output "alpine_template_id" {
+  description = "VMID of the VM template, looked up by name"
+  value       = local.alpine_template_id
+}
+
+# -----------------------------------------------------------------------------
+# A second template in the same stack (e.g. Debian): copy the locals name,
+# the data block and the id local with a new name each time:
+#   debian_template_name / data "...vms" "debian_template" / debian_template_id
+# Names must be unique across all locals blocks in the stack.
+# -----------------------------------------------------------------------------

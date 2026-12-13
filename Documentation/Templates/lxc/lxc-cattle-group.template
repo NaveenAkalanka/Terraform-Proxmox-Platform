@@ -1,0 +1,126 @@
+# =============================================================================
+# TEMPLATE: LXC cattle group (many containers from one map, for_each)
+# =============================================================================
+# Use for interchangeable containers (test boxes, workers, web farm) that
+# you'd happily rebuild empty. For unique containers, use lxc-pet.tf.
+#
+# How to use:
+#   1. Copy to environments/<env>/lxc/<Group>-Group.tf
+#   2. Rename "group" in: local.group_boxes, module "group" (4 places total)
+#   3. Fill the map: one line per container
+#   4. Add the group to the stack's _outputs.tf (block at the bottom)
+#   5. Local check:  ..\..\..\load-env.ps1
+#                    terraform init        (needed: new module block)
+#                    terraform fmt -check
+#                    terraform plan        -> expect "N to add", nothing else
+#   6. Commit, push, apply through the pipeline
+#
+# Day 2:
+#   add a member     add one map line      -> 1 to add, others untouched
+#   remove a member  delete its map line   -> 1 to destroy, others untouched
+#   rename a key     AVOID: new identity = destroy + create (use moved)
+#   member -> pet    own file + moved { from = module.group["X"]  to = module.x }
+#   NEVER switch to count: it identifies by position, so removing a middle
+#   entry replaces containers that didn't change.
+#
+# Module rules (plan fails if broken, Task 14):
+#   hostname (map key)  letters, digits, hyphens; no underscores/spaces
+#   id                  100-999999999
+#   ip                  "dhcp" or "x.x.x.x/nn" (use static IPs for Ansible)
+#   tags                EXACTLY ONE of dev, mgmt, prod, stage
+#   firewall_enabled    true needs >= 1 security group (NIC flag is on by default)
+#
+# Docs: template-lxc-cattle-group.md (full walkthrough, Ansible inventory)
+# =============================================================================
+
+locals {
+  group_boxes = {
+    # "Hostname" = { id = VMID, ip = "IP/prefix" }               CHANGE-ME
+    "Group-01" = { id = 8801, ip = "10.20.30.121/24" }
+    "Group-02" = { id = 8802, ip = "10.20.30.122/24" }
+  }
+}
+
+module "group" {
+  source  = "gitlab.com/example-org/lxc/proxmox"
+  version = "1.2.1" # pin exactly (latest: see the terraform-proxmox-lxc registry); bump per environment
+  for_each = local.group_boxes
+
+  hostname     = each.key
+  container_id = each.value.id
+  ip_address   = each.value.ip
+  # gateway: calculated as the .1 of each IP's network
+
+  # size: same for every member (to vary one setting, add it to the map
+  # entries, e.g. mem = 1024, and use memory_mb = each.value.mem)
+  cpu_cores    = 1
+  memory_mb    = 512
+  swap_mb      = 0
+  disk_size_gb = 4
+
+  tags        = ["dev", "group"] # CHANGE-ME: one env tag + group label
+  description = "Group group (for_each)"
+  password    = var.lxc_password
+  ssh_keys    = []
+
+  on_boot    = false # true if the group must start after a host reboot
+  protection = false # cattle: normally false
+
+  # guest firewall (optional, off by default): same groups for every member.
+  # On = incoming traffic DROPPED unless a group allows it. Groups must
+  # already exist (mgmt-firewall stack). See runbook-guest-firewall.md
+  # firewall_enabled = true
+  # security_groups  = ["base"] # base = SSH from admins, ping from LAN
+}
+
+# =============================================================================
+# _outputs.tf for this group (copy into the stack's _outputs.tf)
+# =============================================================================
+# Stack has NO _outputs.tf yet:
+#
+# output "containers" {
+#   description = "Containers in this stack: hostname => id, IP, gateway"
+#   value = {
+#     for key, box in module.group : box.hostname => {
+#       id      = box.container_id
+#       ip      = box.ip_address
+#       gateway = box.gateway
+#     }
+#   }
+# }
+#
+# Stack ALREADY lists pets: wrap both parts in merge():
+#
+# output "containers" {
+#   description = "Containers in this stack: hostname => id, IP, gateway"
+#   value = merge(
+#     {
+#       # pets, one entry each, by hand
+#       (module.<pet>.hostname) = {
+#         id      = module.<pet>.container_id
+#         ip      = module.<pet>.ip_address
+#         gateway = module.<pet>.gateway
+#       }
+#     },
+#     {
+#       # this group, automatic
+#       for key, box in module.group : box.hostname => {
+#         id      = box.container_id
+#         ip      = box.ip_address
+#         gateway = box.gateway
+#       }
+#     }
+#   )
+# }
+#
+# New map entries appear in the output automatically. Never edit this part
+# when adding or removing members.
+#
+# Removing the WHOLE group: delete this file AND the group part of
+# _outputs.tf in the same commit, or the plan fails with
+# "Reference to undeclared module".
+#
+# After apply, read the outputs (quote hyphenated names in PowerShell):
+#   $c = terraform output -json containers | ConvertFrom-Json
+#   $c.'Group-01'.ip
+#   $c.PSObject.Properties.Name

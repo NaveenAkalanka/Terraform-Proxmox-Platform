@@ -1,0 +1,32 @@
+# Terraform state files — never commit these
+*.tfstate
+*.tfstate.backup
+*.tfstate.lock.info
+
+# Terraform working directories
+**/.terraform/
+
+# Plan files — contain sensitive data
+*.tfplan
+*.cache
+
+# Variable files with secrets
+*.tfvars
+!*.example.tfvars
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor files
+.vscode/
+.idea/
+.env
+
+# Added for the public repo
+.terraform/
+*.tfstate*
+*.tfplan
+.env
+.env.*
+!.env.example
