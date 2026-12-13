@@ -4,6 +4,7 @@ import { fileByPath, machineForLine, selectableLines } from '../model/infra';
 import { loadHighlighter, tokenize } from '../lib/highlighter';
 import { useAppState } from '../state/AppState';
 import { usePrefersReducedMotion } from '../hooks/useMedia';
+import { MarkdownView } from './MarkdownView';
 
 const LANG_LABEL = { hcl: 'HCL', yaml: 'YAML', markdown: 'Markdown' } as const;
 
@@ -20,6 +21,9 @@ export function CodeViewer({ leading, trailing }: Props) {
   const [hl, setHl] = useState<HighlighterCore | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const reduced = usePrefersReducedMotion();
+  /** Markdown opens rendered; the choice sticks while browsing other files. */
+  const [mdMode, setMdMode] = useState<'preview' | 'source'>('preview');
+  const showPreview = file?.lang === 'markdown' && mdMode === 'preview';
 
   useEffect(() => {
     let alive = true;
@@ -45,7 +49,7 @@ export function CodeViewer({ leading, trailing }: Props) {
     if (!target) return;
     const top = target.offsetTop - el.clientHeight * 0.25;
     el.scrollTo({ top: Math.max(0, top), behavior: reduced ? 'auto' : 'smooth' });
-  }, [openPath, highlight, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [openPath, highlight, reduced, mdMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const crumbs = openPath.split('/');
   const gutter = String(lines.length).length;
@@ -63,8 +67,24 @@ export function CodeViewer({ leading, trailing }: Props) {
           ))}
         </p>
         {trailing}
-        {file && (
-          <span className="shrink-0 rounded border border-line px-1.5 py-px text-[11px] text-muted">{LANG_LABEL[file.lang]}</span>
+        {file?.lang === 'markdown' ? (
+          <div role="group" aria-label="Markdown view" className="flex shrink-0 rounded border border-line p-px text-[11.5px]">
+            {(['preview', 'source'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={mdMode === m}
+                onClick={() => setMdMode(m)}
+                className={`rounded-[3px] px-2 py-px capitalize transition-colors ${
+                  mdMode === m ? 'bg-panel-3 text-fg' : 'text-muted hover:text-fg'
+                }`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        ) : (
+          file && <span className="shrink-0 rounded border border-line px-1.5 py-px text-[11px] text-muted">{LANG_LABEL[file.lang]}</span>
         )}
       </header>
 
@@ -72,6 +92,9 @@ export function CodeViewer({ leading, trailing }: Props) {
         <p className="p-4 text-muted">File not found.</p>
       ) : (
         <div ref={scroller} className="relative min-h-0 flex-1 overflow-auto" tabIndex={0} aria-label={`Contents of ${openPath}`}>
+          {showPreview ? (
+            <MarkdownView path={file.path} content={file.content} hl={hl} />
+          ) : (
           <pre className="min-w-max py-2 font-mono text-[12.5px] leading-[1.6]">
             <code>
               {lines.map((text, i) => {
@@ -110,6 +133,7 @@ export function CodeViewer({ leading, trailing }: Props) {
               })}
             </code>
           </pre>
+          )}
         </div>
       )}
     </section>
