@@ -1,0 +1,9 @@
+# Always LF line endings for these files, on every OS (Task 19).
+# Windows CRLF broke the snippet heredoc: the local plan wanted to replace it.
+*.tf      text eol=lf
+*.tfvars  text eol=lf
+*.hcl     text eol=lf
+*.sh      text eol=lf
+*.yml     text eol=lf
+*.yaml    text eol=lf
+*.md      text eol=lf

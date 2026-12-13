@@ -1,0 +1,8 @@
+module "template_clone_vm" {
+  source  = "gitlab.com/example-org/vm/proxmox"
+  version = "1.2.0" # pin exactly (latest: see the terraform-proxmox-vm registry); bump per environment
+
+  vm_name     = "dev-web-01" # Change name
+  template_id = 20000 # Change template ID
+  tags = ["dev"] # exactly one environment tag (dev, mgmt, prod, stage): picks the pool. Extra labels are fine.
+}

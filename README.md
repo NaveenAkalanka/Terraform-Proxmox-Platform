@@ -10,11 +10,11 @@ Enterprise-style Infrastructure as Code for a Proxmox VE homelab, run like produ
 
 ## How this repo is organized
 
-Each branch mirrors a separate private repository. The `main` branch holds only this overview.
+Each branch mirrors a separate private repository. The `main` branch holds the pve-01 platform itself; its own guide is [PLATFORM.md](PLATFORM.md).
 
 | Branch | What it holds | Link |
 |---|---|---|
-| `platform` | The pve-01 infrastructure repo: environments (dev, staging, prod, mgmt), the GitLab CI pipeline, task write-ups, runbooks and templates | [platform](https://github.com/NaveenAkalanka/Terraform-Proxmox-Platform/tree/platform) |
+| `main` | The pve-01 infrastructure repo: environments (dev, staging, prod, mgmt), the GitLab CI pipeline, task write-ups, runbooks and templates. Start with [PLATFORM.md](PLATFORM.md) | [main](https://github.com/NaveenAkalanka/Terraform-Proxmox-Platform/tree/main) |
 | `module-vm` | Reusable Terraform module for Proxmox VMs (template clone, clone with cloud-init, direct cloud image) | [module-vm](https://github.com/NaveenAkalanka/Terraform-Proxmox-Platform/tree/module-vm) |
 | `module-lxc` | Reusable Terraform module for Proxmox LXC containers, with optional guest firewall | [module-lxc](https://github.com/NaveenAkalanka/Terraform-Proxmox-Platform/tree/module-lxc) |
 | `live-preview` | A static web app that shows the Terraform code next to the Proxmox infrastructure it builds | [live-preview](https://github.com/NaveenAkalanka/Terraform-Proxmox-Platform/tree/live-preview) |

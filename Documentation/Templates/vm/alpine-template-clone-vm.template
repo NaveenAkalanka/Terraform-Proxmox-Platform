@@ -1,0 +1,19 @@
+module "alpine_template_vm" {
+  source  = "gitlab.com/example-org/vm/proxmox"
+  version = "1.2.0" # pin exactly (latest: see the terraform-proxmox-vm registry); bump per environment
+
+  vm_name     = "alpine-template-vm" # Change name
+  vm_id       = 20002 # Use unused VM ID
+  tags = ["dev"] # exactly one environment tag (dev, mgmt, prod, stage): picks the pool. Extra labels are fine.  
+  template_id = 20001 # Change template ID
+
+  cpu_cores    = 1
+  memory_mb    = 512
+  disk_size_gb = 2 # >= template disk size
+
+  cloud_init_enabled      = true
+  cloud_init_upgrade      = false # Keep false for stock Alpine
+  cloud_init_user         = "ops" # Change if needed
+  cloud_init_password     = var.lxc_password # Sensitive variable
+  cloud_init_ipv4_address = "dhcp" # Change for static IP
+}

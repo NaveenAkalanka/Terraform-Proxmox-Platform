@@ -1,0 +1,85 @@
+# =============================================================================
+# TEMPLATE: VM with QEMU guest agent (cloud image + vendor-data snippet)
+# =============================================================================
+# Builds a VM directly from a Terraform-managed cloud image. Proxmox sets the
+# user, SSH key, IP and hostname; the vendor-data snippet ADDS the guest agent
+# on first boot, so Proxmox can see the VM's IP (Summary tab, qm agent).
+#
+# Requires (one-time setup, see task-18-cloud-init-snippets.md):
+#   - mgmt/vms owns the snippet: local:snippets/guest-agent.yaml
+#   - mgmt/vms owns the image:   see its "images" output
+#   - the pipeline's role can read guest agent data (read only)
+#
+# Distros: systemd only (Debian, Ubuntu, Rocky). NOT Alpine (OpenRC): the
+# snippet's "systemctl start" fails there.
+#
+# How to use:
+#   1. Copy to environments/<env>/vms/<Vm-Name>.tf
+#   2. Replace every CHANGE-ME value
+#   3. Local check:  ..\..\..\load-env.ps1
+#                    terraform init        (needed: new module block)
+#                    terraform fmt -check
+#                    terraform plan        -> "1 to add",
+#                       vendor_data_file_id = "local:snippets/guest-agent.yaml"
+#                       user_account { username = ... }
+#   4. Commit, push, apply through the pipeline (~1-2 min: boot + apt install)
+#   5. Verify:  qm agent <vm_id> ping
+#               qm agent <vm_id> network-get-interfaces | grep '"ip-address"'
+#               ssh <user>@<ip> "hostname; systemctl is-active qemu-guest-agent"
+#
+# Notes:
+#   - Changing cloud_init_vendor_data_file_id (or any cloud-init setting that
+#     forces replacement) REBUILDS the VM. Snippets only run at first boot:
+#     they're recipes for new VMs, not a way to change running ones.
+#   - Editing the snippet's content (same file name) only affects VMs built
+#     afterwards.
+#   - tags are validated by the module (exactly one of dev, mgmt, prod, stage).
+#     IP (/24) and gateway are not: check them by hand.
+#   - Removing the VM later: delete this file, then ssh-keygen -R <ip>
+#
+# Docs: task-18-cloud-init-snippets.md, task-17-terraform-managed-cloud-images.md
+# =============================================================================
+
+module "change-me" {
+  source  = "gitlab.com/example-org/vm/proxmox"
+  version = "1.2.0" # pin exactly (latest: see the terraform-proxmox-vm registry); bump per environment
+
+  vm_name = "Change-Me" # CHANGE-ME (also becomes the hostname)
+  vm_id   = 8899        # CHANGE-ME (free VMID)
+
+  # image: copy a file ID from the mgmt/vms "images" output
+  direct_image_enabled = true
+  direct_image_id      = "local:import/debian-13-generic-amd64-20261026-2643.qcow2" # CHANGE-ME
+
+  # size
+  cpu_cores    = 1
+  memory_mb    = 1024
+  disk_size_gb = 4 # >= the image's virtual size (Debian generic: 3 GB)
+  on_boot      = false
+
+  # cloud-init: Proxmox sets user/key/IP/hostname, the snippet adds the agent
+  cloud_init_enabled             = true
+  cloud_init_upgrade             = false    # true = full package upgrade on first boot (slower)
+  cloud_init_user                = "debian" # Debian: debian | Ubuntu: ubuntu | Rocky: rocky
+  cloud_init_ssh_keys            = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICzagai0R05+sfPNy7Hazz1QTzpCKVUc/pBa9X/DlJbg ops@example.internal"]
+  cloud_init_vendor_data_file_id = "local:snippets/guest-agent.yaml"
+  cloud_init_ipv4_address        = "10.20.30.140/24" # CHANGE-ME (or "dhcp")
+  cloud_init_ipv4_gateway        = "10.20.30.1"      # remove for dhcp
+
+  agent_enabled = true # Proxmox talks to the agent inside the VM
+
+  tags        = ["dev"] # CHANGE-ME: dev | mgmt | prod | stage (+ labels)
+  description = "CHANGE-ME: what this VM is for"
+}
+
+# =============================================================================
+# Optional _outputs.tf entry (the VM module outputs vm_id, vm_name, node_name)
+# =============================================================================
+# output "vms" {
+#   description = "VMs in this stack: name => id"
+#   value = {
+#     (module.change-me.vm_name) = {
+#       id = module.change-me.vm_id
+#     }
+#   }
+# }

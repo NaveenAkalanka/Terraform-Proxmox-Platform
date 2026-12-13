@@ -1,0 +1,76 @@
+# =============================================================================
+# TEMPLATE: IP sets (named lists of addresses), used as "+<name>" in rules
+# =============================================================================
+# Lives in environments/mgmt/firewall/ipsets.tf
+#
+# Why IP sets: write each address ONCE. When a machine's IP changes, fix one
+# line and every rule using the set follows.
+#
+# Refer to a set from a rule with a reference, not typed text:
+#   source = "+${proxmox_virtual_environment_firewall_ipset.<name>.name}"
+# The reference makes Terraform create the set BEFORE the group (implicit
+# dependency). Typed "+name" has no link: the group could be created first
+# and Proxmox would reject a rule pointing to a set that doesn't exist yet.
+#
+# Docs: runbook-guest-firewall.md, task-19-pools-and-firewall.md
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# A) Add a machine to the existing "admins" set
+#    (paste a new cidr block inside resource ...ipset "admins")
+# -----------------------------------------------------------------------------
+#   cidr {
+#     name    = "10.20.30.X" # CHANGE-ME: a single IP, or a range "10.20.30.0/28"
+#     comment = "CHANGE-ME: which machine this is"
+#   }
+#
+# Plan shows "~ update in-place" on ipset.admins. Every container in "base"
+# accepts SSH from the new machine right after apply.
+#
+# Do NOT add the GitLab runner unless a CI job really needs
+# SSH into guests (e.g. Ansible from the pipeline). See task-19 doc.
+#
+# Make sure the IP is fixed: reserve it in the router (DHCP reservation) or
+# set it statically. A DHCP address can move to another device.
+
+# -----------------------------------------------------------------------------
+# B) monitoring: hosts whose checks must reach guests
+#    If the monitor runs in Docker inside a container, its checks leave with
+#    the container's LAN IP, so that's the address guests see.
+#    Used by the "monitored" group in security-groups.template.
+# -----------------------------------------------------------------------------
+# resource "proxmox_virtual_environment_firewall_ipset" "monitoring" {
+#   name    = "monitoring"
+#   comment = "Managed by Terraform: hosts that run health checks"
+#
+#   cidr {
+#     name    = "10.20.30.X" # CHANGE-ME
+#     comment = "CHANGE-ME: monitoring host"
+#   }
+# }
+
+# -----------------------------------------------------------------------------
+# C) A new set (template)
+# -----------------------------------------------------------------------------
+# resource "proxmox_virtual_environment_firewall_ipset" "change_me" {
+#   name    = "change-me" # CHANGE-ME: lowercase, used as "+change-me"
+#   comment = "Managed by Terraform: CHANGE-ME what this list is for"
+#
+#   cidr {
+#     name    = "10.20.30.X"
+#     comment = "CHANGE-ME"
+#   }
+#
+#   # nomatch = true on a cidr EXCLUDES it, e.g. a /24 except one address:
+#   # cidr { name = "10.20.30.0/24" }
+#   # cidr {
+#   #   name    = "10.20.30.X"
+#   #   nomatch = true
+#   #   comment = "everyone on the LAN except the runner"
+#   # }
+# }
+
+# =============================================================================
+# Verify after apply (on Proxmox):
+#   cat /etc/pve/firewall/cluster.fw     -> [IPSET <name>] with the addresses
+# =============================================================================
