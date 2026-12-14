@@ -23,13 +23,12 @@ validate:
     - terraform init -backend=false -input=false
     - terraform validate
 
-# Module tests (terraform test, mock provider) are not included in this showcase copy.
-# In the real repo this job gates every push and release tag:
-# test:
-#   stage: check
-#   script:
-#     - terraform init -backend=false -input=false
-#     - terraform test
+# tests/*.tftest.hcl: mock provider, plan only, nothing created
+test:
+  stage: check
+  script:
+    - terraform init -backend=false -input=false
+    - terraform test
 
 tflint:
   stage: check
