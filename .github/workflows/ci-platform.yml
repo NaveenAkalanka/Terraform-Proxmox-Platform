@@ -1,0 +1,116 @@
+# Checks for the pve-01 platform code: formatting, linting and a secret scan.
+#
+# There is no "terraform init" or "terraform validate" here, on purpose.
+# In the private repo the stacks load their modules from a real registry.
+# In this showcase the module sources (gitlab.com/example-org/...) are fake, so
+# init can never download them, and validate needs init to have run first.
+# tflint skips module calls for the same reason (--call-module-type=none).
+name: ci-platform
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run per branch or pull request: a newer push cancels the older run.
+concurrency:
+  group: ci-platform-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TERRAFORM_VERSION: 1.17.3 # satisfies required_version (>= 1.6)
+  TFLINT_VERSION: v0.66.0
+
+jobs:
+  fmt:
+    name: terraform fmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - run: terraform fmt -check -recursive -diff
+
+  # Every environments/<environment>/<stack> folder with .tf files becomes one
+  # tflint job, so a new stack is picked up without editing this file.
+  discover:
+    name: find stacks
+    runs-on: ubuntu-latest
+    outputs:
+      stacks: ${{ steps.find.outputs.stacks }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - id: find
+        run: |
+          stacks="$(find environments -mindepth 3 -maxdepth 3 -type f -name '*.tf' -printf '%h\n' \
+            | sort -u | jq --raw-input . | jq --slurp --compact-output .)"
+          echo "$stacks"
+          if [ "$stacks" = "[]" ]; then
+            echo "::error::No stacks found under environments/"
+            exit 1
+          fi
+          echo "stacks=$stacks" >> "$GITHUB_OUTPUT"
+
+  tflint:
+    name: tflint (${{ matrix.stack }})
+    needs: discover
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: ${{ fromJSON(needs.discover.outputs.stacks) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: terraform-linters/setup-tflint@v6
+        with:
+          tflint_version: ${{ env.TFLINT_VERSION }}
+
+      - env:
+          STACK: ${{ matrix.stack }}
+        run: >
+          tflint --chdir="$STACK" --config="$GITHUB_WORKSPACE/.tflint.hcl"
+          --call-module-type=none --format compact
+
+  gitleaks:
+    name: gitleaks (full history)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # full history, not just the latest commit
+          persist-credentials: false
+
+      # The gitleaks program itself, not gitleaks-action: on a push the action
+      # scans only the new commits, and this job must scan the whole history.
+      - name: Install gitleaks
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --output "$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  ${archive}" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/gitleaks" gitleaks
+          echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
+
+      - name: Scan
+        run: gitleaks git . --redact --no-banner --verbose

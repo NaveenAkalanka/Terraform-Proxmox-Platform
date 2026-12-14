@@ -1,5 +1,12 @@
 # Terraform Proxmox Platform
 
+[![main CI](https://github.com/NaveenAkalanka/Terraform-Proxmox-Platform/actions/workflows/ci-platform.yml/badge.svg?branch=main)](https://github.com/NaveenAkalanka/Terraform-Proxmox-Platform/actions/workflows/ci-platform.yml?query=branch%3Amain)
+[![module-vm CI](https://github.com/NaveenAkalanka/Terraform-Proxmox-Platform/actions/workflows/ci-module-vm.yml/badge.svg?branch=module-vm)](https://github.com/NaveenAkalanka/Terraform-Proxmox-Platform/actions/workflows/ci-module-vm.yml?query=branch%3Amodule-vm)
+[![module-lxc CI](https://github.com/NaveenAkalanka/Terraform-Proxmox-Platform/actions/workflows/ci-module-lxc.yml/badge.svg?branch=module-lxc)](https://github.com/NaveenAkalanka/Terraform-Proxmox-Platform/actions/workflows/ci-module-lxc.yml?query=branch%3Amodule-lxc)
+[![live-preview CI](https://github.com/NaveenAkalanka/Terraform-Proxmox-Platform/actions/workflows/ci-live-preview.yml/badge.svg?branch=live-preview)](https://github.com/NaveenAkalanka/Terraform-Proxmox-Platform/actions/workflows/ci-live-preview.yml?query=branch%3Alive-preview)
+[![Terraform 1.17.3](https://img.shields.io/badge/Terraform-1.17.3-844FBA?logo=terraform&logoColor=white)](https://developer.hashicorp.com/terraform)
+[![bpg/proxmox ~> 0.106](https://img.shields.io/badge/bpg%2Fproxmox-~%3E%200.106-E57000?logo=proxmox&logoColor=white)](https://registry.terraform.io/providers/bpg/proxmox/latest)
+
 Enterprise-style Infrastructure as Code for a Proxmox VE homelab, run like production: versioned modules, a gated CI/CD pipeline, remote state and a manual approval before anything changes.
 
 > **Sanitized showcase.** Every IP address, hostname, ID and secret in this repository has been replaced with a fake value, and security-sensitive documentation (credentials, access, backups and recovery) has been removed. The real platform runs privately. Nothing here connects to real infrastructure.
@@ -47,9 +54,10 @@ The platform was built in five phases.
 - Terraform
 - [bpg/proxmox](https://registry.terraform.io/providers/bpg/proxmox/latest) provider
 - GitLab CI/CD with a self-hosted runner
+- GitHub Actions for the checks on this public copy
 - GitLab HTTP state backend
 - GitLab Terraform module registry
-- `terraform test` with a mock provider (tests are not included in this copy)
+- `terraform test` with a mock provider (tests are on the module branches)
 - tflint
 - gitleaks
 

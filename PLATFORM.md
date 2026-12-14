@@ -241,7 +241,7 @@ Terraform CLI, provider, tflint, gitleaks: same versions on PC and runner ([runb
 
 | Repo | What |
 |---|---|
-| `example-org/terraform-proxmox-lxc` | LXC module: CHANGELOG, released on `vX.Y.Z` tags (its test suite is not part of the showcase copy) |
+| `example-org/terraform-proxmox-lxc` | LXC module: CHANGELOG, released on `vX.Y.Z` tags (the showcase copy has its own test suite) |
 | `example-org/terraform-proxmox-vm` | VM module: same |
 
 ---
@@ -334,7 +334,7 @@ git --no-pager log --oneline -3 origin/prod      # what prod has
 cd C:\src\terraform-proxmox-lxc      # or -vm
 git pull
 terraform fmt -recursive
-terraform test                      # test suite not included in this showcase copy
+terraform test                      # mock provider, nothing is created
 tflint --format compact
 gitleaks git . --redact --no-banner --log-opts="-5"
 git add -A; git commit -m "feat: <what>"; git push
