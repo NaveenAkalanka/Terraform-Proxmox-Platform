@@ -1,0 +1,2 @@
+# Always LF line endings, on every OS: CRLF breaks the code-to-line links and their tests.
+* text=auto eol=lf
