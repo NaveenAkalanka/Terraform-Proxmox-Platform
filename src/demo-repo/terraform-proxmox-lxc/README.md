@@ -100,10 +100,12 @@ Many identical containers: call the module with `for_each` over a map (see `envi
 
 | Stage | Jobs |
 |---|---|
-| `check` | `fmt` (`terraform fmt -check -recursive`), `validate`, `tflint` (preset `all`), `gitleaks` (full history) |
+| `check` | `fmt` (`terraform fmt -check -recursive`), `validate`, `test` (`terraform test`), `tflint` (preset `all`), `gitleaks` (full history) |
 | `publish` | only on `vX.Y.Z` tags, only if every check passed: packages `*.tf`, `README.md`, `CHANGELOG.md` and uploads them to the GitLab Terraform module registry with `CI_JOB_TOKEN` |
 
-The module test suite (`terraform test` with a mock provider) and its CI job are not included in this showcase copy.
+The tests in `tests/` use a mock provider and fake values: plan only, nothing is created. They were written for this showcase copy and replace the private repo's own suite.
+
+On GitHub, `.github/workflows/ci-module-lxc.yml` runs the same checks on every push and pull request to this branch. It never publishes.
 
 ## Versioning
 
