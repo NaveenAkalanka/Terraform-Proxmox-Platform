@@ -2,7 +2,7 @@
 
 Terraform code for the Proxmox host **pve-node-01**: every managed VM, LXC container, pool, firewall rule, cloud image, snippet and backup job is defined here. Changes reach Proxmox only through the GitLab pipeline.
 
-This README is the **map**. It doesn't repeat the docs: it tells you which one to open.
+This file is the **map**. It doesn't repeat the docs: it tells you which one to open.
 
 > **Sanitized showcase copy. Not connected to real infrastructure.** Names, addresses, IDs and credentials are fictional; security-sensitive operational docs (credentials, access, backups and recovery) are left out. The code is complete and formatted, but `terraform init` stops at the module download: the registry addresses point at a fictional GitLab namespace.
 

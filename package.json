@@ -6,9 +6,9 @@
   "description": "Static showcase: Terraform code on the left, the Proxmox homelab it builds on the right. Sanitized, not connected to real infrastructure.",
   "scripts": {
     "dev": "vite",
-    "sync": "tsx scripts/sync-repo.ts",
+    "sync": "tsx scripts/sync-repo.ts && npm run model",
     "model": "tsx scripts/build-model.ts",
-    "prebuild": "npm run sync && npm run model",
+    "prebuild": "npm run model",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
